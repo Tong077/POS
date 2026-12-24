@@ -1,8 +1,7 @@
-﻿@model POS_System.Models.DTO.UserViewModel
+@model POS_System.Models.DTO.UserViewModel
 
 @{
     ViewData["Title"] = "Delete User";
-    Layout = "_Login";
 }
 <div class="card">
     <div class="card-body">
@@ -38,8 +37,8 @@
                         }
                     </div>
                     <div class="form-group float-right">
-                        <button type="submit" class="btn btn-sm btn-success">Delete</button>
-                        <a asp-action="Index" class="btn btn-sm btn-danger">Cancel</a>
+                        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                        <a asp-action="Index" class="btn btn-sm btn-light">Cancel</a>
                     </div>
                 </form>
             </div>

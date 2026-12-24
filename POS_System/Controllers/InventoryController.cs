@@ -1,241 +1,155 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
-using POS_System.Data;
+using POS_System.Helpers;
 using POS_System.Models;
 using POS_System.Service;
 
 namespace POS_System.Controllers
 {
+    [Authorize(Policy = "View")]
     public class InventoryController : Controller
     {
-        private readonly EntityConntext _context;
         private readonly IInventoryRepository _inventory;
         private readonly IProductRepository product;
-        private readonly ICurrencyRepository _currency;
-        public InventoryController(IInventoryRepository inventory, IProductRepository product, EntityConntext context,ICurrencyRepository currency)
+        public InventoryController(IInventoryRepository inventory, IProductRepository product)
         {
             _inventory = inventory;
             this.product = product;
-            _context = context;
-            _currency = currency;
-        }
-        public async Task <IActionResult> Index()
-        {
-            var inventory = await _inventory.GetAll();
-            return View("Index", inventory);
         }
 
+        public async Task<IActionResult> Index()
+        {
+            return View("Index", await _inventory.GetAll());
+        }
+
+        private async Task FillLists()
+        {
+            ViewBag.Products = new SelectList(await product.GetAll(), "ProductId", "ProductName");
+            ViewBag.Currencies = new SelectList(new[] { "USD", "KHR" });
+        }
+
+        // Add bought items to the stock
         [HttpGet]
-        public async Task<IActionResult> Create()
+        [Authorize(Policy = "Create")]
+        public async Task<IActionResult> Create(int? productId, decimal? quantity)
         {
-            var products = await this.product.GetAll();
-            ViewBag.Products = new SelectList(products, "ProductId", "ProductName");
-
-           
-            var currencies = new List<SelectListItem>
-    {
-        new SelectListItem { Value = "KHR", Text = "KHR" },
-        new SelectListItem { Value = "USD", Text = "USD" }
-    };
-            ViewBag.Currencies = new SelectList(currencies, "Value", "Text");
-
-            return View("Create", new List<Inventory> { new Inventory() });
+            await FillLists();
+            return View("Create", new List<Inventory> { new Inventory { ProductId = productId, StockQuantity = Math.Max(0, quantity ?? 0), Currency = "USD" } });
         }
 
         [HttpPost]
+        [Authorize(Policy = "Create")]
         public async Task<IActionResult> Store(List<Inventory> inventories)
         {
-            var products = await this.product.GetAll();
-            ViewBag.Products = new SelectList(products, "ProductId", "ProductName");
+            await FillLists();
+            if (inventories.Count == 0) return RedirectToAction("Create");
+            if (!ModelState.IsValid) return View("Create", inventories);
 
-            var currencies = new List<SelectListItem>
-    {
-        new SelectListItem { Value = "KHR", Text = "KHR" },
-        new SelectListItem { Value = "USD", Text = "USD" }
-    };
-            ViewBag.Currencies = new SelectList(currencies, "Value", "Text");
-
-            if (!ModelState.IsValid)
-            {
-                return View("Create", inventories);
-            }
-
-           
-            var validCurrencies = new List<string> { "KHR", "USD" };
-
-            var inventoryItems = new List<(int ProductId, decimal Quantity, decimal CostPrice, string Currency, DateTime TransactionDate)>();
+            var items = new List<(int ProductId, decimal Quantity, decimal CostPrice, string Currency, DateTime TransactionDate)>();
             foreach (var inventory in inventories)
             {
-                if (string.IsNullOrEmpty(inventory.Currency) || !validCurrencies.Contains(inventory.Currency))
+                if (inventory.ProductId == null || !MoneyHelper.IsValidCurrency(inventory.Currency))
                 {
-                    ModelState.AddModelError("Currency", "Please select a valid currency (KHR or USD).");
+                    this.ToastError("Please select a product and currency on every row.");
                     return View("Create", inventories);
                 }
-                if (!inventory.ProductId.HasValue)
-                {
-                    ModelState.AddModelError("", "Product ID is required for all items.");
-                    return View("Create", inventories);
-                }
-                inventoryItems.Add((inventory.ProductId.Value, inventory.StockQuantity, inventory.CostPrice ?? 0, inventory.Currency, DateTime.UtcNow));
+                items.Add((inventory.ProductId.Value, inventory.StockQuantity, inventory.CostPrice ?? 0, inventory.Currency!, DateTime.Now));
             }
 
-            var (success, totalCostPrice, finalCurrency) = await _inventory.IncreaseStock(inventoryItems);
+            var (success, error) = await _inventory.IncreaseStock(items);
             if (success)
             {
-                //TempData["SuccessMessage"] = $"Inventory updated successfully! Total Cost Price: {totalCostPrice:F2} {finalCurrency}";
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "Inventory Added successfully! Total Cost Price...!";
+                this.ToastSuccess("Stock was added.");
                 return RedirectToAction("Index");
             }
-
-          
-            TempData["toastr-type"] = "wearning";
-            TempData["toastr-message"] = "Failed to update inventory. Check your input and try again...!";
+            this.ToastError(error!);
             return View("Create", inventories);
         }
+
+        // Correct the stock after counting
         [HttpGet]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Edit(int id)
         {
             var inventory = await _inventory.GetInventoryByIdAsync(id);
-            if (inventory == null)
-            {
-                return NotFound();
-            }
-
-            var products = await this.product.GetAll();
-            var currencies = new List<SelectListItem>
-    {
-        new SelectListItem { Text = "USD", Value = "USD" },
-        new SelectListItem { Text = "KHR", Value = "KHR" }
-    };
-
-            ViewBag.Products = new SelectList(products, "ProductId", "ProductName", inventory.ProductId);
-            ViewBag.Currencies = currencies; 
-
+            if (inventory == null) return NotFound();
+            await FillLists();
             return View("Edit", inventory);
         }
-
 
         [HttpPost]
-        public async Task<IActionResult> Update(Inventory inventory)
+        [Authorize(Policy = "Update")]
+        public async Task<IActionResult> Update(Inventory inventory, string? note)
         {
-            var products = await this.product.GetAll();
-            ViewBag.Products = new SelectList(products, "ProductId", "ProductName", inventory.ProductId);
-
-            if (!ModelState.IsValid)
+            if (inventory.ProductId == null) return NotFound();
+            if (!ModelState.IsValid || note?.Length > 200)
             {
-                return View("Edit", inventory);
+                this.ToastError("Please check the numbers and try again.");
+                return RedirectToAction("Edit", new { id = inventory.ProductId });
             }
 
-            var (success, totalCostPrice, finalCurrency) = await _inventory.UpdateInventoryAsync(
-                inventory.ProductId!.Value,
-                inventory.StockQuantity,
-                inventory.CostPrice ?? 0,
-                inventory.Currency!
-            );
-
+            var (success, error) = await _inventory.UpdateInventoryAsync(inventory.ProductId.Value, inventory.StockQuantity,
+                inventory.CostPrice ?? 0, inventory.Currency ?? "", inventory.RowVersion, note);
             if (success)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "Inventory Added successfully! Total Cost Price...!";
-                //TempData["SuccessMessage"] = $"Inventory updated successfully! Total Cost Price: {totalCostPrice:F2} {finalCurrency}";
+                this.ToastSuccess("Stock was updated.");
                 return RedirectToAction("Index");
             }
-            TempData["toastr-type"] = "success";
-            TempData["toastr-message"] = "Failed to update inventory. Please try again...!";
-           
-            return View("Edit", inventory);
+            this.ToastError(error!);
+            return RedirectToAction("Edit", new { id = inventory.ProductId });
         }
-
 
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
             var inventory = await _inventory.GetInventoryByIdAsync(id);
-            if (inventory == null)
-            {
-                return NotFound();
-            }
-           
-
-            var products = await this.product.GetAll();
-            var product = products.FirstOrDefault(p => p.ProductId == inventory.ProductId);
-            ViewBag.ProductName = product?.ProductName ?? "Unknown Product";
-
+            if (inventory == null) return NotFound();
+            ViewBag.ProductName = inventory.Product?.ProductName ?? "Unknown Product";
             return View("Details", inventory);
         }
 
+        // Every stock change: who, when, why
         [HttpGet]
-        public async Task<IActionResult> GetCurrentExchangeRate()
+        public async Task<IActionResult> History(int? productId)
         {
-            var rate = await _currency.GetExchangeRateAsync("USD", "KHR", DateTime.UtcNow);
-            return Json(new { exchangeRate = rate });
+            ViewBag.ProductId = productId;
+            return View("History", await _inventory.GetMovementsAsync(productId));
         }
 
+        // Smart reorder
         [HttpGet]
-        public async Task<IActionResult> GetAllExchangeRates()
+        public async Task<IActionResult> Reorder()
         {
-            var rates = await _currency.GetAllCurrenciesAsync();
-            var latestRates = rates
-                .Where(c => c.EffectiveDate <= DateTime.UtcNow)
-                .GroupBy(c => new { c.FromCurrency, c.ToCurrency })
-                .Select(g => g.OrderByDescending(c => c.EffectiveDate).First())
-                .ToDictionary(
-                    c => $"{c.FromCurrency}-{c.ToCurrency}",
-                    c => c.ExchangeRate
-                );
-            return Json(latestRates);
+            return View("Reorder", await _inventory.GetReorderSuggestionsAsync());
         }
 
         [HttpGet]
         public async Task<IActionResult> GetInventoryDetails(int productId)
         {
-            try
+            var inventory = await _inventory.GetInventoryByIdAsync(productId);
+            if (inventory == null) return Json(new { exists = false });
+            return Json(new
             {
-                var inventory = await _inventory.GetInventoryByIdAsync(productId);
-                if (inventory == null)
-                {
-                    return Json(new { exists = false });
-                }
-                return Json(new
-                {
-                    exists = true,
-                    stockQuantity = inventory.StockQuantity,
-                    costPrice = inventory.CostPrice,
-                    totalCost = inventory.TotalCost,
-                    currency = inventory.Currency
-                });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { error = ex.Message });
-            }
+                exists = true,
+                stockQuantity = inventory.StockQuantity,
+                costPrice = inventory.CostPrice,
+                currency = inventory.Currency
+            });
         }
 
-
+        // For the bell icon
         [HttpGet]
         public async Task<IActionResult> GetLowStockNotifications()
         {
-            var lowStockThreshold = 5;
-            var lowStockItems = await _context.inventories
-                .Where(i => i.StockQuantity <= lowStockThreshold)
-                .Include(i => i.Product)
-                .Select(i => new
-                {
-                    ProductName = i.Product != null ? i.Product.ProductName : "Unknown Product",
-                    StockQuantity = i.StockQuantity,
-                    ImageUrl = i.Product != null && !string.IsNullOrEmpty(i.Product.Image)
-                        ? $"/images/{i.Product.Image}"
-                        : "/images/default-product.png" // Fallback image
-                })
-                .ToListAsync();
-
-            return Ok(lowStockItems);
+            var items = await _inventory.GetReorderSuggestionsAsync();
+            return Json(items.Select(i => new
+            {
+                i.ProductName,
+                i.StockQuantity,
+                i.DaysLeft,
+                imageUrl = string.IsNullOrEmpty(i.Image) ? null : Url.Content("~/images/" + i.Image)
+            }));
         }
-
     }
-
-
 }
-

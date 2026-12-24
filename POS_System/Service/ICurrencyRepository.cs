@@ -1,4 +1,4 @@
-﻿using POS_System.Models;
+using POS_System.Models;
 
 namespace POS_System.Service
 {
@@ -11,6 +11,7 @@ namespace POS_System.Service
         Task<decimal> GetExchangeRateAsync(string fromCurrency, string toCurrency, DateTime date);
 
        
+        Task<decimal> GetKhrPerUsdAsync(DateTime date);
         Task<IEnumerable<Currency>> GetAllCurrenciesAsync();
         Task<Currency> GetById(int CurrencyId);
 

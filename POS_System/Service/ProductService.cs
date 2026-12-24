@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Models;
@@ -22,8 +22,15 @@ namespace POS_System.Service
 
         public async Task<bool> delete(Product product)
         {
-            entityConntext.products.Remove(product);
-            return await entityConntext.SaveChangesAsync() > 0;
+            // A sold product must stay in the history
+            if (await entityConntext.saleDetails.AnyAsync(d => d.ProductID == product.ProductId)) return false;
+
+            using var transaction = await entityConntext.Database.BeginTransactionAsync();
+            await entityConntext.StockMovements.Where(m => m.ProductId == product.ProductId).ExecuteDeleteAsync();
+            await entityConntext.inventories.Where(i => i.ProductId == product.ProductId).ExecuteDeleteAsync();
+            var deleted = await entityConntext.products.Where(p => p.ProductId == product.ProductId).ExecuteDeleteAsync();
+            await transaction.CommitAsync();
+            return deleted > 0;
         }
 
         public async Task<IEnumerable<Product>> GetAll()
@@ -36,7 +43,9 @@ namespace POS_System.Service
                                 p.Image,
                                 p.Price,
                                 p.Currency,
-                                p.StockQuantity,
+                                p.Barcode,
+                                p.IsActive,
+                                ISNULL(i.StockQuantity, 0) AS StockQuantity,
                                 c.CategoryId,
                                 c.CategoryName,
                                 s.SupplierId,
@@ -46,7 +55,10 @@ namespace POS_System.Service
                         LEFT JOIN 
                             Categories c ON p.CategoryId = c.CategoryId
                         LEFT JOIN 
-                            Suppliers s ON p.SupplierId = s.SupplierId;
+                            Suppliers s ON p.SupplierId = s.SupplierId
+                        LEFT JOIN
+                            Inventories i ON i.ProductId = p.ProductId
+                        ORDER BY p.ProductName;
                     ";
 
            var products = await dapper.Connection.QueryAsync<Product, Category,Supplier, Product>(sql,
@@ -66,6 +78,11 @@ namespace POS_System.Service
                 .Include(x => x.Category) 
                 .Include(x => x.Supplier)
                 .FirstOrDefaultAsync(x => x.ProductId == productId);
+        }
+
+        public async Task<bool> BarcodeExists(string barcode, int exceptProductId)
+        {
+            return await entityConntext.products.AnyAsync(p => p.Barcode == barcode && p.ProductId != exceptProductId);
         }
 
         public async Task<bool> update(Product product)

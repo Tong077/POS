@@ -1,79 +1,104 @@
-﻿@model X.PagedList.IPagedList<POS_System.Models.SaleDetail>
-@using X.PagedList.Mvc.Core
+@using Microsoft.AspNetCore.Authorization
+@using POS_System.Models
 @using X.PagedList
-
+@using X.PagedList.Mvc.Core
+@inject IAuthorizationService AuthorizationService
+@model IPagedList<Sale>
 @{
-    ViewData["Title"] = "Sale";
+    ViewData["Title"] = "Sales";
+    var canSell = (await AuthorizationService.AuthorizeAsync(User, "Create")).Succeeded;
+    var canRefund = (await AuthorizationService.AuthorizeAsync(User, "Delete")).Succeeded;
 }
-
-<div style="min-height: 90vh;">
-    <div class="card">
-        <div class="card-body">
-            <div class="card-title">
-                <h4>POINT OF SALE</h4>
-            </div>
-            <p>
-                <a asp-action="Create" class="btn btn-sm btn-success">POINT OF SALE</a>
-            </p>
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="card-title mb-0">Sales</h4>
+            @if (canSell)
+            {
+                <a asp-action="pos" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New sale</a>
+            }
+        </div>
+        @if (Model.Count == 0)
+        {
+            <div class="empty-state"><i class="fa-solid fa-receipt"></i>No sales yet.</div>
+        }
+        else
+        {
             <div class="table-responsive">
                 <table class="table table-bordered">
                     <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>User Name</th>
-                            <th>Customer Name</th>
-                            <th>Product Name</th>
-                            <th>Product Image</th>
-                            <th>Quantity</th>
-                            <th>Price</th>
-                            <th>Total Amount</th>
-                            <th>Currency</th>
-                            <th>Sale Date</th>
-                        </tr>
+                        <tr><th>#</th><th>Date</th><th>Items</th><th>Customer</th><th>Cashier</th><th>Payment</th><th class="num">Total</th><th>Status</th><th></th></tr>
                     </thead>
                     <tbody>
-                        @foreach (var item in Model)
+                        @foreach (var sale in Model)
                         {
                             <tr>
-                                <td>@item.SaleDetailID</td>
-                                <td>@item.Sale?.ApplicationUser?.DisplayUsername</td>
-                                <td>@item.Sale?.Customer?.CustomerName</td>
-                                <td>@item.Product?.ProductName</td>
+                                <td>@sale.SaleID</td>
+                                <td>@sale.SaleDate.ToString("dd MMM yyyy HH:mm")</td>
+                                <td>@string.Join(", ", sale.SaleDetails!.Select(d => $"{d.Product?.ProductName} x{d.Quantity:0.##}"))</td>
+                                <td>@(sale.Customer?.CustomerName ?? "Walk-in")</td>
+                                <td>@sale.ApplicationUser?.DisplayUsername</td>
+                                <td>@sale.PaymentMethod</td>
+                                <td class="num">@MoneyHelper.Format(sale.TotalAmount, sale.Currency)</td>
                                 <td>
-                                    @if (!string.IsNullOrEmpty(item.Product?.Image))
+                                    @if (sale.Status == SaleStatus.Refunded)
                                     {
-                                        <img src="@Url.Content("~/images/" + item.Product.Image)"
-                                             class="img-fluid img-thumbnail"
-                                             style="max-width: 50px; max-height: 70px;"
-                                             alt="@item.Product?.ProductName" />
+                                        <span class="tag bad" title="@sale.RefundReason">Refunded</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="tag good">Completed</span>
                                     }
                                 </td>
-                                <td>@item.Quantity</td>
-                                <td>@item.Price</td>
-                                <td>@item.TotalAmount</td>
-                                <td>@item.Sale?.Currency</td>
-                                <td>@item.Sale?.SaleDate.ToString("yyyy-MM-dd")</td>
+                                <td class="text-nowrap">
+                                    <a asp-action="Receipt" asp-route-id="@sale.SaleID" target="_blank" class="btn btn-sm btn-light">Receipt</a>
+                                    @if (canRefund && sale.Status == SaleStatus.Completed)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-light" data-toggle="modal" data-target="#refundModal"
+                                                data-id="@sale.SaleID" data-total="@MoneyHelper.Format(sale.TotalAmount, sale.Currency)">Refund</button>
+                                    }
+                                </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-
-        <!-- Pagination Controls -->
-        <div class="d-flex justify-content-right">
-            @Html.PagedListPager(Model, page => Url.Action("Index", new { page }),
-            new PagedListRenderOptions
+            @Html.PagedListPager(Model, page => Url.Action("Index", new { page }), new PagedListRenderOptions
             {
-                DisplayLinkToFirstPage = PagedListDisplayMode.Always,
-                DisplayLinkToLastPage = PagedListDisplayMode.Always,
-                DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
-                DisplayLinkToNextPage = PagedListDisplayMode.Always,
                 MaximumPageNumbersToDisplay = 5,
                 LiElementClasses = new[] { "page-item" },
                 PageClasses = new[] { "page-link" }
             })
-        </div>
-
+        }
     </div>
 </div>
+
+@if (canRefund)
+{
+    <div class="modal fade side" id="refundModal" tabindex="-1" role="dialog" aria-labelledby="refundTitle">
+        <div class="modal-dialog" role="document">
+            <form asp-action="Refund" method="post" class="modal-content">
+                <input type="hidden" name="id" id="refundId" />
+                <div class="modal-header"><h5 class="modal-title" id="refundTitle"></h5></div>
+                <div class="modal-body">
+                    <p>Give back <strong id="refundTotal"></strong>. All items return to stock. This cannot be undone.</p>
+                    <div class="form-group">
+                        <label for="refundReason">Reason</label>
+                        <input type="text" name="reason" id="refundReason" class="form-control" maxlength="200" required placeholder="Example: broken item" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Refund sale</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+        $('#refundModal').on('show.bs.modal', function (e) {
+            $('#refundId').val(e.relatedTarget.dataset.id);
+            $('#refundTitle').text('Refund sale #' + e.relatedTarget.dataset.id);
+            $('#refundTotal').text(e.relatedTarget.dataset.total);
+        }).on('shown.bs.modal', () => $('#refundReason').focus());
+    </script>
+}

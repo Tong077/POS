@@ -1,9 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using POS_System.Helpers;
+using Microsoft.AspNetCore.Mvc;
 using POS_System.Models;
 using POS_System.Service;
 
 namespace POS_System.Controllers
 {
+    [Authorize(Policy = "View")]
     public class CategoryController : Controller
     {
         private readonly ICateogyRepository _categoryRepository;
@@ -18,6 +21,7 @@ namespace POS_System.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = "Create")]
         public IActionResult Create(int? count = 1)
         {
             var categories = Enumerable.Range(0, count!.Value).Select(_ => new Category()).ToList();
@@ -26,6 +30,7 @@ namespace POS_System.Controllers
         }
        
         [HttpPost]
+        [Authorize(Policy = "Create")]
         public async Task<IActionResult> Store(List<Category> categories)
         {
             if (categories == null || !categories.Any())
@@ -42,8 +47,7 @@ namespace POS_System.Controllers
             var result = await _categoryRepository.addnew(validCategories);
             if (result)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Record Has Been Create successful...!";
+                this.ToastSuccess("The category was added.");
                 return RedirectToAction("Index");
             }
 
@@ -51,12 +55,15 @@ namespace POS_System.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Edit(int CategoryId)
         {
             var category = await _categoryRepository.GetByt(CategoryId);
+            if (category == null) return NotFound();
             return View("Edit", category);
         }
         [HttpPost]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Update(Category category)
         {
             if (!ModelState.IsValid)
@@ -65,28 +72,30 @@ namespace POS_System.Controllers
             }
             if (await _categoryRepository.update(category))
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Record Has Been Update successful...!";
+                this.ToastSuccess("The category was updated.");
                 return RedirectToAction("Index");
             }
             return View("Edit", category);
         }
         [HttpGet]
+        [Authorize(Policy = "Delete")]
         public async Task<IActionResult> Delete(int CategoryId)
         {
             var category = await _categoryRepository.GetByt(CategoryId);
+            if (category == null) return NotFound();
             return View("Delete", category);
         }
         [HttpPost]
+        [Authorize(Policy = "Delete")]
         public async Task<IActionResult> Destroy(Category category)
         {
             if (await _categoryRepository.delete(category))
             {
-                TempData["toastr-type"] = "warning";
-                TempData["toastr-message"] = "The Record Has Been Delete successful...!";
+                this.ToastSuccess("The category was deleted.");
                 return RedirectToAction("Index");
             }
-            return View("Delete", category);
+            this.ToastWarning("This category is used by other records, so it cannot be deleted.");
+            return RedirectToAction("Index");
         }
     }
 }

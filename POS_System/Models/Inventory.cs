@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace POS_System.Models
 {
@@ -17,6 +17,10 @@ namespace POS_System.Models
         public string? Currency { get; set; }
 
         public DateTime LastUpdated { get; set; }
+
+        // Stops two people from overwriting each other's changes
+        [System.ComponentModel.DataAnnotations.Timestamp]
+        public byte[]? RowVersion { get; set; }
 
       
         public Product? Product { get; set; }

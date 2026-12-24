@@ -1,140 +1,130 @@
-﻿@using POS_System.Helpers
 @model POS_System.Models.DTO.SaleDTO
+@{
+    ViewData["Title"] = "Point of Sale";
+    var rate = (decimal)ViewBag.ExchangeRate;
+    var settings = (POS_System.Models.PosSettings)ViewBag.Settings;
+}
+@if (!(bool)ViewBag.HasShift)
+{
+    <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap">
+        <span><i class="fa-solid fa-clock mr-2"></i>No open shift. Open one so the cash drawer can be checked at the end of the day.</span>
+        <a asp-controller="Shift" asp-action="Index" class="btn btn-sm btn-light">Open shift</a>
+    </div>
+}
+<div class="row">
+    <div class="col-lg-7 col-xl-8">
+        <div class="pos-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" id="searchInput" class="form-control" placeholder="Scan barcode or type product name (F2)" autocomplete="off" autofocus>
+        </div>
+        <div class="category-chips" id="categoryChips">
+            <button type="button" class="chip active" data-category="">All</button>
+            @foreach (POS_System.Models.Category category in ViewBag.Categories)
+            {
+                <button type="button" class="chip" data-category="@category.CategoryId">@category.CategoryName</button>
+            }
+        </div>
+        <div class="product-grid" id="productGrid"></div>
+    </div>
 
-<partial name="Style" />
-<style>
-    #order-list .order-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 5px 0;
-    }
+    <div class="col-lg-5 col-xl-4">
+        <div class="card cart">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h4 class="mb-0">Cart <span class="tag" id="cartCount">0</span></h4>
+                    <button type="button" class="btn btn-sm btn-light" id="clearCart">Clear</button>
+                </div>
 
-    .order-item-details, .order-item-buttons {
-        display: inline-flex;
-    }
+                <div class="d-flex mb-2" style="gap: 8px;">
+                    <select id="customerSelect" class="form-control" aria-label="Customer">
+                        <option value="">Walk-in customer</option>
+                        @foreach (POS_System.Models.Customer c in ViewBag.Customers)
+                        {
+                            <option value="@c.CustomerId" data-points="@c.Points">@c.CustomerName@(string.IsNullOrEmpty(c.Phone) ? "" : " - " + c.Phone)</option>
+                        }
+                    </select>
+                    <button type="button" class="btn btn-light" data-toggle="modal" data-target="#addCustomerModal" aria-label="Add new customer"><i class="fa-solid fa-user-plus"></i></button>
+                </div>
 
-    .quantity-btn {
-        margin: 0 5px;
-    }
-</style>
+                <div class="cart-items" id="order-list"></div>
+                <div class="pairs" id="pairs"></div>
 
-<form asp-controller="Pos" asp-action="pos" method="post" id="saleForm">
-    <div class="row">
-        <div class="col-md-9">
-            <!-- Search and Category Section -->
-            <div class="row mb-3">
-                <div class="col-md-12">
-                    <div class="input-group">
-                        <input type="text" id="searchInput" class="form-control" placeholder="Search all products here..." onkeyup="filterProducts()">
-                        <div class="input-group-append">
-                            <button class="btn btn-primary" type="button" onclick="filterProducts()">Search</button>
-                        </div>
+                <div class="sum-row"><span>Subtotal</span><span id="subTotal"></span></div>
+                <div class="sum-row">
+                    <label for="discount" class="mb-0">Discount %</label>
+                    <input type="number" id="discount" class="form-control text-right" style="width: 90px;" min="0" max="100" step="any" value="0">
+                </div>
+                <div class="sum-row" id="pointsRow" style="display: none;">
+                    <span id="pointsText"></span>
+                    <button type="button" class="btn btn-sm btn-light" id="usePoints" aria-pressed="false">Use points</button>
+                </div>
+                <div class="sum-row" id="taxRow"><span>Tax (@(settings.TaxPercent.ToString("0.##"))%)</span><span id="taxAmount"></span></div>
+                <div class="sum-row total"><span>Total</span><span id="total-amount"></span></div>
+                <div class="text-right text-muted"><span id="otherTotal"></span> <small>($1 = @rate.ToString("N0") ៛)</small></div>
+
+                <div class="segmented mt-3" id="currencyButtons" role="group" aria-label="Currency">
+                    <button type="button" data-value="USD" class="active">$ USD</button>
+                    <button type="button" data-value="KHR">៛ KHR</button>
+                </div>
+                <div class="segmented mt-2" id="paymentButtons" role="group" aria-label="Payment method">
+                    <button type="button" data-value="Cash" class="active"><i class="fa-solid fa-money-bill"></i> Cash</button>
+                    <button type="button" data-value="KHQR"><i class="fa-solid fa-qrcode"></i> KHQR</button>
+                    <button type="button" data-value="Card"><i class="fa-regular fa-credit-card"></i> Card</button>
+                </div>
+
+                <div id="cashBox">
+                    <div class="d-flex mt-3" style="gap: 8px;">
+                        <div class="flex-fill"><label for="paidUSD">Cash in $</label><input type="number" id="paidUSD" class="form-control" min="0" step="0.01" placeholder="0.00"></div>
+                        <div class="flex-fill"><label for="paidKHR">Cash in ៛</label><input type="number" id="paidKHR" class="form-control" min="0" step="100" placeholder="0"></div>
+                    </div>
+                    <div class="sum-row">
+                        <button type="button" class="btn btn-sm btn-light" id="exactCash">Exact cash</button>
+                        <strong id="changeText"></strong>
                     </div>
                 </div>
-            </div>
 
-            <!-- Categories & Customer Selection -->
-            <div class="row mb-3 align-items-center">
-                <div class="col-md-4 category-scroll">
-                    <ul class="nav nav-pills">
-                        <li class="nav-item"><a class="nav-link active" href="#" onclick="filterByCategory('All')">All</a></li>
-                        @if (ViewBag.Categories != null)
-                        {
-                            @foreach (var category in ViewBag.Categories)
-                            {
-                                <li class="nav-item">
-                                    <a class="nav-link" href="#" onclick="filterByCategory('@category.CategoryName')">
-                                        @category.CategoryName
-                                    </a>
-                                </li>
-                            }
-                        }
-                    </ul>
-                </div>
-
-                <div class="col-md-3">
-                    <select id="customerSelect" asp-for="CustomerID" asp-items="@ViewBag.Customers" class="form-control">
-                        <option value="0">Select The Customer</option>
-                    </select>
-                    <span asp-validation-for="CustomerID" class="text-danger"></span>
-                </div>
-
-                <div class="col-md-2">
-                    <select id="currencySelect" asp-for="Currency" class="form-control" onchange="updateCurrencyDisplay()">
-                        <option value="USD" selected>USD</option>
-                        <option value="KHR">KHR</option>
-                    </select>
-                    <span asp-validation-for="Currency" class="text-danger"></span>
-                </div>
-
-                <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addCustomerModal">
-                    Add New Customer
-                </button>
-
-
-            </div>
-
-            <!-- Exchange Rate Info -->
-            <div class="row mb-3">
-                <div class="col-md-12">
-                    <small id="exchangeRateInfo" class="text-muted">
-                        Current Rate (KHR to USD): @ViewBag.ExchangeRate
-                        @if (ViewBag.FutureExchangeRate != null)
-                        {
-                            <span>| New Rate (@ViewBag.FutureExchangeRate) effective @(((DateTime)ViewBag.FutureEffectiveDate).ToString("M/d/yyyy h:mm:ss tt"))</span>
-                        }
-                    </small>
-                </div>
-            </div>
-
-            <!-- Product List -->
-            <div class="product-grid-scroll" id="productGrid">
-                <div class="row">
-                    @if (ViewBag.Products is List<POS_System.Models.Product> products)
-                    {
-                        foreach (var item in products)
-                        {
-                            <div class="col-md-3 col-sm-6 product-item" data-category="@item.Category!.CategoryName">
-                                <div class="product-card" onclick="addToOrder(@item.ProductId, '@Html.Raw(JavaScriptHelper.JavaScriptStringEncode(item.ProductName))', @(item.Price!.Value.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)), '@item.Currency')">
-                                    <img src="@Url.Content("~/images/" + item.Image)" alt="@item.ProductName" class="product-image">
-                                    <h5>@item.ProductName</h5>
-                                    <p class="price">@(item.Currency == "USD" ? "$" : item.Currency == "KHR" ? "៛" : "$") @item.Price</p>
-                                </div>
-                            </div>
-                        }
-                    }
-                    else
-                    {
-                        <p>No products found.</p>
-                    }
-                </div>
-            </div>
-        </div>
-
-        <!-- Order Summary -->
-        <div class="col-md-3">
-            <div class="order-details">
-                <h4 class="d-flex justify-content-between align-items-center">
-                    Order Detail
-                    <button class="btn btn-light btn-sm"><i class="bi bi-gear"></i></button>
-                </h4>
-                <div id="order-list"> </div>
-            </div>
-            <div class="mt-3">
-                <div class="mb-2 d-flex justify-content-between">
-                    <strong>Total Amount:</strong>
-                    <span id="total-amount"> $0.00</span>
-                </div>
-                <hr>
-                <input type="hidden" id="orderDetails" name="SaleDetailsJson">
-                <div class="form-group mt-3 d-flex justify-content-center">
-                    <button type="button" class="btn btn-sm btn-success w-50" onclick="prepareOrderData()">Pay Now</button>
-                    <a asp-action="Index" class="btn btn-sm btn-danger ml-2 w-50">Cancel</a>
-                </div>
+                @if (!settings.KhqrOn && User.IsInRole("Admin"))
+                {
+                    <small class="text-muted mt-2" id="khqrHint" style="display: none;">Want to show the KHQR code here? Add your Bakong account in <a asp-controller="Setting" asp-action="Index">Shop Settings</a>.</small>
+                }
+                <button type="button" class="btn btn-primary btn-pay" id="payButton">Complete sale (F9)</button>
             </div>
         </div>
     </div>
-</form>
+</div>
+
+<div class="modal fade" id="khqrModal" tabindex="-1" role="dialog" aria-labelledby="khqrTitle" data-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" role="document" style="max-width: 380px;">
+        <div class="modal-content text-center">
+            <div class="khqr-head" id="khqrTitle">KHQR</div>
+            <div class="p-4">
+                <div>@(string.IsNullOrEmpty(settings.KhqrName) ? settings.ShopName : settings.KhqrName)</div>
+                <h2 id="khqrAmount"></h2>
+                <div id="khqrCode" class="khqr-code"></div>
+                <p id="khqrNote" class="mt-2"></p>
+                <button type="button" class="btn btn-primary btn-pay mt-0" id="khqrPaid">Money received</button>
+                <button type="button" class="btn btn-light btn-block mt-2" data-dismiss="modal">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="doneModal" tabindex="-1" role="dialog" aria-labelledby="doneTitle">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content text-center p-4">
+            <h3 id="doneTitle"><i class="fa-solid fa-circle-check mr-2" style="color: var(--pos-green);"></i>Sale complete</h3>
+            <p class="mb-1 mt-2" id="doneChangeLabel">Give change</p>
+            <h1 id="doneChange"></h1>
+            <p class="mb-0" id="donePoints"></p>
+            <div class="d-flex mt-3" style="gap: 10px;">
+                <a href="#" target="_blank" id="doneReceipt" class="btn btn-light flex-fill"><i class="fa-solid fa-print mr-2"></i>Print receipt</a>
+                <button type="button" class="btn btn-primary flex-fill" data-dismiss="modal">New sale</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <partial name="AddCustomerModal" model="new POS_System.Models.Customer()" />
-<partial name="postscript" />
+@section Scripts {
+    <partial name="postscript" />
+}

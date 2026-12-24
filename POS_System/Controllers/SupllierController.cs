@@ -1,9 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using POS_System.Helpers;
+using Microsoft.AspNetCore.Mvc;
 using POS_System.Models;
 using POS_System.Service;
 
 namespace POS_System.Controllers
 {
+    [Authorize(Policy = "View")]
     public class SupllierController : Controller
     {
         private readonly ISupplierRepository _supplierRepository;
@@ -17,6 +20,7 @@ namespace POS_System.Controllers
             return View("Index", result);
         }
 
+        [Authorize(Policy = "Create")]
         public ActionResult Create(int? count = 1)
         {
             
@@ -26,6 +30,7 @@ namespace POS_System.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Create")]
         public async Task<IActionResult> Store(List<Supplier> suppliers)
         {
             if (suppliers == null || !suppliers.Any())
@@ -48,8 +53,7 @@ namespace POS_System.Controllers
             var result = await _supplierRepository.Addrang(validSuppliers);
             if (result)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "Supplier Has Been Create Success Fully...!";
+                this.ToastSuccess("The supplier was added.");
                 return RedirectToAction("Index");
             }
 
@@ -57,12 +61,15 @@ namespace POS_System.Controllers
             return View("Create", suppliers);
         }
         [HttpGet]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Edit(int SupplierId)
         {
             var sup = await _supplierRepository.GetById(SupplierId);
+            if (sup == null) return NotFound();
             return View("Edit", sup);
         }
         [HttpPost]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Update(Supplier supplier)
         {
             if (!ModelState.IsValid)
@@ -72,19 +79,21 @@ namespace POS_System.Controllers
             var result = await _supplierRepository.Update(supplier);
             if (result)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "Sale Has Been Update Success Fully...!";
-                return RedirectToAction("Index", result);
+                this.ToastSuccess("The supplier was updated.");
+                return RedirectToAction("Index");
             }
             return View("Edit", supplier);
         }
         [HttpGet]
+        [Authorize(Policy = "Delete")]
         public async Task<IActionResult> Delete(int SupplierId)
         {
             var result = await _supplierRepository.GetById(SupplierId);
+            if (result == null) return NotFound();
             return View("Delete", result);
         }
         [HttpPost]
+        [Authorize(Policy = "Delete")]
         public async Task<IActionResult> Destroy(Supplier supplier)
         {
             if (!ModelState.IsValid)
@@ -94,9 +103,11 @@ namespace POS_System.Controllers
             var result = await _supplierRepository.Delete(supplier);
             if (result)
             {
-                return RedirectToAction("Index", result);
+                this.ToastSuccess("The supplier was deleted.");
+                return RedirectToAction("Index");
             }
-            return View("Delete", supplier);
+            this.ToastWarning("This supplier is used by other records, so it cannot be deleted.");
+            return RedirectToAction("Index");
         }
 
 

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -25,6 +25,9 @@ namespace POS_System.Data
 
         public DbSet<RolePermission> RolePermissions { get; set; }
         public DbSet<Permission> Permissions { get; set; }
+        public DbSet<StockMovement> StockMovements { get; set; }
+        public DbSet<CashShift> CashShifts { get; set; }
+        public DbSet<Setting> Settings { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -63,6 +66,34 @@ namespace POS_System.Data
                 entity.HasIndex(e => e.NormalizedUserName).IsUnique(false);
                 entity.HasIndex(e => e.NormalizedEmail).IsUnique(false);
             });
+
+            modelBuilder.Entity<Product>(entity =>
+            {
+                entity.Property(e => e.IsActive).HasDefaultValue(true);
+                entity.HasIndex(e => e.Barcode).IsUnique();
+            });
+
+            modelBuilder.Entity<Sale>(entity =>
+            {
+                entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
+                entity.Property(e => e.PaymentMethod).HasDefaultValue("Cash");
+                entity.Property(e => e.Status).HasDefaultValue(SaleStatus.Completed);
+                entity.HasIndex(e => e.SaleDate);
+            });
+
+            modelBuilder.Entity<SaleDetail>(entity =>
+            {
+                entity.Property(e => e.Price).HasPrecision(18, 4);
+                entity.Property(e => e.CostPrice).HasPrecision(18, 4);
+            });
+
+            modelBuilder.Entity<Inventory>().Property(e => e.CostPrice).HasPrecision(18, 4);
+            modelBuilder.Entity<Currency>().Property(e => e.ExchangeRate).HasPrecision(18, 6);
+
+            modelBuilder.Entity<StockMovement>().HasIndex(e => new { e.ProductId, e.CreatedAt });
+
+            // A cashier can have only one open shift
+            modelBuilder.Entity<CashShift>().HasIndex(e => e.UserId).IsUnique().HasFilter("[ClosedAt] IS NULL");
 
             
         }

@@ -1,4 +1,4 @@
-﻿@model POS_System.Models.Category
+@model POS_System.Models.Category
 @{
     ViewData["Title"] = "Category";
 }
@@ -10,19 +10,21 @@
             <form asp-action="Destroy" asp-controller="Category" method="post">
                 <div class="form-row">
                     <input asp-for="CategoryId" type="hidden" />
-                    <div class="col">
-                        <input type="text" class="form-control" asp-for="CategoryName" placeholder="Category Name" spellcheck="false" data-ms-editor="true">
+                    <div class="form-group col-md-6">
+                        <label asp-for="CategoryName">Category Name</label>
+                        <input type="text" readonly class="form-control" asp-for="CategoryName">
                     </div>
-                    <div class="col">
-                        <input type="text" class="form-control" asp-for="Description" placeholder="Description" spellcheck="false" data-ms-editor="true">
+                    <div class="form-group col-md-6">
+                        <label asp-for="Description">Description</label>
+                        <input type="text" readonly class="form-control" asp-for="Description">
                     </div>
                 </div>
                 <div class="form-group mt-3 float-lg-right">
-                    <button type="submit" class="btn btn-sm btn-success">
+                    <button type="submit" class="btn btn-sm btn-danger">
 
                        Delete
                     </button>
-                    <a asp-action="Index" class="btn btn-sm btn-danger">Cancel</a>
+                    <a asp-action="Index" class="btn btn-sm btn-light">Cancel</a>
 
                 </div>
             </form>

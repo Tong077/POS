@@ -1,12 +1,15 @@
-﻿@model POS_System.Models.DTO.RegisterDTO
+@model POS_System.Models.DTO.RegisterDTO
 
 @{
-    ViewData["Title"] = "Register";
+    ViewData["Title"] = "Add User";
+    var firstUser = (bool)ViewBag.FirstUser;
+    if (firstUser) { Layout = "_Login"; }
   
 }
+<div class="@(firstUser ? "setup-page" : "")">
 <div class="card">
     <div class="card-body">
-        <h4 class="card-titel">Register</h4>
+        <h4 class="card-title">@(firstUser ? "Welcome! Create the first Admin account" : "Add user")</h4>
         <div class="basic-form">
             <form asp-action="Register" method="post" enctype="multipart/form-data">
                 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
@@ -38,6 +41,8 @@
                             <span asp-validation-for="Password" class="text-danger"></span>
                         </div>
 
+                        @if (!firstUser)
+                        {
                         <div class="form-group col-md-6">
                             <label asp-for="SelectedRole">Role<span class="required-star" style="color:red">*</span></label>
                             <select asp-for="SelectedRole" class="form-control" asp-items="@ViewBag.Roles" required="SelectedRole">
@@ -45,6 +50,7 @@
                             </select>
                             <span asp-validation-for="SelectedRole" class="text-danger"></span>
                         </div>
+                        }
                     </div>
                 </div>
      
@@ -54,11 +60,11 @@
                     <span asp-validation-for="Image" class="text-danger"></span>
                 </div>
                <div class="form-group float-right">
-                    <button type="submit" class="btn btn-sm btn-success">Register</button>
-                    <a asp-action="Index" class="btn btn-sm btn-danger">Cancel</a>
+                    <button type="submit" class="btn btn-sm btn-success">Save user</button>
+                    <a asp-action="Index" class="btn btn-sm btn-light">Cancel</a>
                </div>
             </form>
         </div>
     </div>
 </div>
-
+</div>

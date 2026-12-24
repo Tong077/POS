@@ -1,4 +1,4 @@
-﻿
+
 using Dapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -58,9 +58,6 @@ namespace POS_System.Service
             if (user == null)
                 return false;
 
-            rolePermission.UserID = userId;
-            rolePermission.PermissionId = permissionId;
-
             _context.RolePermissions.Remove(rolePermission);
             await _context.SaveChangesAsync();
             return true;
@@ -95,14 +92,14 @@ namespace POS_System.Service
                     rp => rp.PermissionId,
                     p => p.PermissionId,
                     (rp, p) => new { rp, p })
-                .Join(_context.Users,
+                .Join(_context.Set<ApplicationUser>(),
                     x => x.rp.UserID,
                     u => u.Id,
                     (x, u) => new RolePermissionDto
                     {
                         RolePermissionId = x.rp.RolePermissionId,
                         UserID = x.rp.UserID,
-                        DisplayUsername = u.UserName,
+                        DisplayUsername = u.DisplayUsername ?? u.Email,
                         PermissionId = x.rp.PermissionId,
                         PermissionName = x.p.Name
                     })

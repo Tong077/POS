@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace POS_System.Models
 {
@@ -14,6 +14,7 @@ namespace POS_System.Models
         public decimal? Quantity { get; set; }
         public decimal? TotalAmount { get; set; }
         public decimal? Price { get; set; }
+        public decimal? CostPrice { get; set; } // cost of 1 item in the sale currency, saved for profit
 
 
         public  Sale? Sale { get; set; }

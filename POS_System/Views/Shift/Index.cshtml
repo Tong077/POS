@@ -1,0 +1,71 @@
+@model List<POS_System.Models.CashShift>
+@{
+    ViewData["Title"] = "Cashier Shift";
+    var open = (POS_System.Models.CashShift?)ViewBag.OpenShift;
+    string Diff(decimal? counted, decimal expected, string currency)
+    {
+        var d = (counted ?? 0) - expected;
+        return d == 0 ? "OK" : (d > 0 ? "+" : "-") + MoneyHelper.Format(Math.Abs(d), currency);
+    }
+}
+<div class="card">
+    <div class="card-body">
+        @if (open == null)
+        {
+            <h4 class="card-title">Open shift</h4>
+            <p>Count the cash in the drawer before you start.</p>
+            <form asp-action="Open" method="post">
+                <div class="form-row">
+                    <div class="form-group col-md-4"><label for="openingUSD">Cash in $</label><input type="number" id="openingUSD" name="openingUSD" class="form-control" min="0" step="0.01" value="0" required /></div>
+                    <div class="form-group col-md-4"><label for="openingKHR">Cash in ៛</label><input type="number" id="openingKHR" name="openingKHR" class="form-control" min="0" step="1" value="0" required /></div>
+                    <div class="form-group col-md-4 d-flex align-items-end"><button type="submit" class="btn btn-primary btn-block">Open shift</button></div>
+                </div>
+            </form>
+        }
+        else
+        {
+            <h4 class="card-title">Shift open since @open.OpenedAt.ToString("dd MMM, HH:mm")</h4>
+            <p>The drawer should have <strong>@MoneyHelper.Format(open.ExpectedUSD, "USD")</strong> and <strong>@MoneyHelper.Format(open.ExpectedKHR, "KHR")</strong>.</p>
+            <form asp-action="Close" method="post">
+                <div class="form-row">
+                    <div class="form-group col-md-3"><label for="countedUSD">You counted $</label><input type="number" id="countedUSD" name="countedUSD" class="form-control" min="0" step="0.01" required /></div>
+                    <div class="form-group col-md-3"><label for="countedKHR">You counted ៛</label><input type="number" id="countedKHR" name="countedKHR" class="form-control" min="0" step="1" required /></div>
+                    <div class="form-group col-md-3"><label for="note">Note</label><input type="text" id="note" name="note" class="form-control" maxlength="300" /></div>
+                    <div class="form-group col-md-3 d-flex align-items-end"><button type="submit" class="btn btn-primary btn-block">Close shift</button></div>
+                </div>
+            </form>
+        }
+    </div>
+</div>
+<div class="card">
+    <div class="card-body">
+        <h4 class="card-title">Closed shifts</h4>
+        @if (Model.Count == 0)
+        {
+            <div class="empty-state"><i class="fa-solid fa-clock"></i>No closed shifts yet.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead><tr><th>Cashier</th><th>Opened</th><th>Closed</th><th class="num">Counted $</th><th class="num">Difference $</th><th class="num">Counted ៛</th><th class="num">Difference ៛</th><th>Note</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in Model)
+                        {
+                            <tr>
+                                <td>@s.CashierName</td>
+                                <td>@s.OpenedAt.ToString("dd MMM HH:mm")</td>
+                                <td>@s.ClosedAt?.ToString("dd MMM HH:mm")</td>
+                                <td class="num">@MoneyHelper.Format(s.CountedUSD, "USD")</td>
+                                <td class="num"><span class="tag @(s.CountedUSD == s.ExpectedUSD ? "good" : "bad")">@Diff(s.CountedUSD, s.ExpectedUSD, "USD")</span></td>
+                                <td class="num">@MoneyHelper.Format(s.CountedKHR, "KHR")</td>
+                                <td class="num"><span class="tag @(s.CountedKHR == s.ExpectedKHR ? "good" : "bad")">@Diff(s.CountedKHR, s.ExpectedKHR, "KHR")</span></td>
+                                <td>@s.Note</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

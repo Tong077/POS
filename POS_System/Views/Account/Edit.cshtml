@@ -1,4 +1,4 @@
-﻿@model POS_System.Models.DTO.EditUserDTO
+@model POS_System.Models.DTO.EditUserDTO
 @{
     ViewData["Title"] = "User";
  
@@ -34,16 +34,17 @@
                 @if (!string.IsNullOrEmpty(Model.CurrentImagePath))
                 {
                     <div>
-                        <img src="@Model.CurrentImagePath" alt="Profile Image" style="max-width: 100px;" />
+                        <img src="@Model.CurrentImagePath" alt="Profile Image" class="image-preview" />
                     </div>
                 }
-                <input type="file" asp-for="Image" class="form-control-file mt-1" />
+                <input type="file" asp-for="Image" class="form-control-file mt-1" accept="image/*" />
+                @if (!string.IsNullOrEmpty(Model.CurrentImagePath)) { <div class="custom-control custom-checkbox mt-2"><input asp-for="RemoveImage" class="custom-control-input" /><label asp-for="RemoveImage" class="custom-control-label">Remove this picture</label></div> }
                 <span asp-validation-for="Image" class="text-danger"></span>
             </div>
 
            <div class="float-right">
                 <button type="submit" class="btn btn-sm btn-success">Save Changes</button>
-                <a asp-action="Index" class="btn  btn-sm btn-danger">Cancel</a>
+                <a asp-action="Index" class="btn  btn-sm btn-light">Cancel</a>
            </div>
         </form>
     </div>

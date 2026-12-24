@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
@@ -106,51 +106,17 @@ namespace POS_System.Service
 
         public async Task<bool> delete(ApplicationRole applicationRole)
         {
-            using var transaction = await _context.Database.BeginTransactionAsync();
-            try
-            {
-                _logger.LogInformation($"Deleting role: {applicationRole.RoleName}");
+            var role = await _context.ApplicationRoles.FirstOrDefaultAsync(r => r.RoleId == applicationRole.RoleId);
+            if (role == null || role.RoleName == "Admin") return false;
 
-                // Delete corresponding policy
-                string policyName = $"{applicationRole.RoleName}Only";
-                _logger.LogInformation($"Deleting policy: {policyName}");
+            // Do not delete a role that people still have
+            var roleId = role.RoleId.ToString();
+            if (await _context.UserRoles.AnyAsync(ur => ur.RoleId == roleId)) return false;
 
-
-                // Remove from ApplicationRoles
-                _context.ApplicationRoles.Remove(applicationRole);
-                var efResult1 = await _context.SaveChangesAsync() > 0;
-                if (!efResult1)
-                {
-                    _logger.LogError($"Failed to delete role from ApplicationRoles: {applicationRole.RoleName}");
-                    await transaction.RollbackAsync();
-                    return false;
-                }
-
-                // Remove from AspNetRoles
-                var aspNetRole = await _context.Roles
-                    .FirstOrDefaultAsync(r => r.Id == applicationRole.Id.ToString());
-                if (aspNetRole != null)
-                {
-                    _context.Roles.Remove(aspNetRole);
-                    var efResult2 = await _context.SaveChangesAsync() > 0;
-                    if (!efResult2)
-                    {
-                        _logger.LogError($"Failed to delete role from AspNetRoles: {applicationRole.RoleName}");
-                        await transaction.RollbackAsync();
-                        return false;
-                    }
-                }
-
-                await transaction.CommitAsync();
-                _logger.LogInformation($"Role '{applicationRole.RoleName}' and policy '{policyName}' deleted successfully.");
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, $"Error deleting role '{applicationRole.RoleName}' or policy.");
-                await transaction.RollbackAsync();
-                throw;
-            }
+            var aspNetRole = await _context.Roles.FirstOrDefaultAsync(r => r.Id == roleId);
+            if (aspNetRole != null) _context.Roles.Remove(aspNetRole);
+            _context.ApplicationRoles.Remove(role);
+            return await _context.SaveChangesAsync() > 0;
         }
 
         public async Task<IEnumerable<ApplicationRole>> GetAllRolesAsync()
@@ -169,68 +135,27 @@ namespace POS_System.Service
 
         public async Task<bool> update(ApplicationRole applicationRole)
         {
-            using var transaction = await _context.Database.BeginTransactionAsync();
-            try
+            var role = await _context.ApplicationRoles.FirstOrDefaultAsync(r => r.RoleId == applicationRole.RoleId);
+            var newName = applicationRole.RoleName?.Trim();
+            if (role == null || string.IsNullOrEmpty(newName)) return false;
+
+            // The system checks the name "Admin", so it cannot be renamed or turned off
+            if (role.RoleName == "Admin" && (newName != "Admin" || !applicationRole.IsActive)) return false;
+            if (await _context.ApplicationRoles.AnyAsync(r => r.RoleId != role.RoleId && r.RoleName == newName)) return false;
+
+            role.RoleName = newName;
+            role.Description = applicationRole.Description;
+            role.IsActive = applicationRole.IsActive;
+
+            var roleId = role.RoleId.ToString();
+            var aspNetRole = await _context.Roles.FirstOrDefaultAsync(r => r.Id == roleId);
+            if (aspNetRole != null)
             {
-                _logger.LogInformation($"Updating role: {applicationRole.RoleName}");
-
-
-                var originalRole = await _context.ApplicationRoles
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(r => r.Id == applicationRole.Id);
-                if (originalRole == null)
-                {
-                    _logger.LogError($"Role with ID '{applicationRole.Id}' not found.");
-                    await transaction.RollbackAsync();
-                    return false;
-                }
-
-                // Update ApplicationRoles
-                _context.ApplicationRoles.Update(applicationRole);
-                var efResult1 = await _context.SaveChangesAsync() > 0;
-                if (!efResult1)
-                {
-                    _logger.LogError($"Failed to update role in ApplicationRoles: {applicationRole.RoleName}");
-                    await transaction.RollbackAsync();
-                    return false;
-                }
-
-                // Update AspNetRoles
-                var aspNetRole = await _context.Roles
-                    .FirstOrDefaultAsync(r => r.Id == applicationRole.Id.ToString());
-                if (aspNetRole != null)
-                {
-                    aspNetRole.Name = applicationRole.RoleName;
-                    aspNetRole.NormalizedName = applicationRole.RoleName.ToUpper();
-                    _context.Roles.Update(aspNetRole);
-                    var efResult2 = await _context.SaveChangesAsync() > 0;
-                    if (!efResult2)
-                    {
-                        _logger.LogError($"Failed to update role in AspNetRoles: {applicationRole.RoleName}");
-                        await transaction.RollbackAsync();
-                        return false;
-                    }
-                }
-
-                // Update policy if RoleName changed
-                if (originalRole.RoleName != applicationRole.RoleName)
-                {
-                    string oldPolicyName = $"{originalRole.RoleName}Only";
-                    string newPolicyName = $"{applicationRole.RoleName}Only";
-                    _logger.LogInformation($"Updating policy from '{oldPolicyName}' to '{newPolicyName}'");
-
-                }
-
-                await transaction.CommitAsync();
-                _logger.LogInformation($"Role '{applicationRole.RoleName}' updated successfully.");
-                return true;
+                aspNetRole.Name = newName;
+                aspNetRole.NormalizedName = newName.ToUpperInvariant();
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, $"Error updating role '{applicationRole.RoleName}' or policy.");
-                await transaction.RollbackAsync();
-                throw;
-            }
+            await _context.SaveChangesAsync();
+            return true;
         }
     }
 }

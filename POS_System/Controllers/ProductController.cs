@@ -1,220 +1,161 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.CodeAnalysis;
-using Microsoft.EntityFrameworkCore;
-using POS_System.Data;
+using POS_System.Helpers;
 using POS_System.Models;
 using POS_System.Service;
-using static System.Net.Mime.MediaTypeNames;
 
 namespace POS_System.Controllers
 {
+    [Authorize(Policy = "View")]
     public class ProductController : Controller
     {
-        private readonly EntityConntext _conntext;
         private readonly IProductRepository _product;
         private readonly ICateogyRepository _cateogy;
         private readonly ISupplierRepository _supplier;
-        private readonly IWebHostEnvironment _enviroment;
-        public ProductController(IProductRepository product, ICateogyRepository cateogy, ISupplierRepository supplier, IWebHostEnvironment enviroment, EntityConntext context)
+        private readonly IImageRepository _image;
+        public ProductController(IProductRepository product, ICateogyRepository cateogy, ISupplierRepository supplier, IImageRepository image)
         {
-            _conntext = context;
             _product = product;
             _cateogy = cateogy;
             _supplier = supplier;
-            _enviroment = enviroment;
+            _image = image;
         }
+
         public async Task<IActionResult> Index()
         {
-            var result = await _product.GetAll();
-
-            return View("Index", result);
+            return View("Index", await _product.GetAll());
         }
+
         [HttpGet]
+        [Authorize(Policy = "Create")]
         public async Task<IActionResult> Create()
         {
-            var category = await _conntext.categories.ToListAsync();
-
-            ViewBag.Category = new SelectList(category, "CategoryId", "CategoryName");
-
-            //var supplier = await _supplier.GetAll();
-            var supplier = await _conntext.suppliers.ToListAsync();
-            ViewBag.Supplier = new SelectList(supplier, "SupplierId", "SupplierName");
-
-            return View("Create");
+            return await FormView("Create", new Product { Currency = "USD" });
         }
 
         [HttpPost]
-        public async Task<IActionResult> Store(Product product, IFormFile? file)
+        [Authorize(Policy = "Create")]
+        public async Task<IActionResult> Store(Product product, IFormFile? file, string? libraryImage)
         {
+            var newProduct = new Product();
+            CopyForm(product, newProduct);
+            await ValidateProduct(newProduct);
+            if (!ModelState.IsValid) return await FormView("Create", product);
+            if (!await SaveImage(newProduct, file, libraryImage)) return await FormView("Create", product);
 
-            if (file != null && file.Length > 0)
+            if (await _product.Create(newProduct))
             {
-                string filename = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
-                var directoryPath = Path.Combine(_enviroment.WebRootPath, "images");
-                if (!Directory.Exists(directoryPath))
-                {
-                    Directory.CreateDirectory(directoryPath);
-                }
-
-                string filePath = Path.Combine(directoryPath, filename);
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(stream);
-                }
-
-
-                product.Image = filename;
+                this.ToastSuccess($"{newProduct.ProductName} was added. Now add its stock and cost.");
+                return RedirectToAction("Create", "Inventory", new { productId = newProduct.ProductId });
             }
-            else
-            {
-
-                product.Image = null;
-            }
-
-            if (!ModelState.IsValid)
-            {
-                TempData["toastr-type"] = "error";
-                TempData["toastr-message"] = "Faild To add The Product ...!";
-                return View("Create", product);
-            }
-            var result = await _product.Create(product);
-            if (result)
-            {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Product Has Been add Success Fully...!";
-                return RedirectToAction("Index");
-            }
-            return View("Create", product);
+            this.ToastError("The product was not saved.");
+            return await FormView("Create", product);
         }
+
         [HttpGet]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Edit(int productId)
         {
-            
-            var categories = await _conntext.categories.ToListAsync();
-           
-
-            var suppliers = await _conntext.suppliers.ToListAsync();
-          
-
-          
             var product = await _product.GetById(productId);
-            if (product == null)
-            {
-                return NotFound(); 
-            }
-
-           
-            ViewBag.Category = new SelectList(categories, "CategoryId", "CategoryName", product.CategoryId);
-            ViewBag.Supplier = new SelectList(suppliers, "SupplierId", "SupplierName", product.SupplierId);
-
-            return View("Edit", product);
+            if (product == null) return NotFound();
+            return await FormView("Edit", product);
         }
+
         [HttpPost]
-        public async Task<IActionResult> Update(int productId, Product product, IFormFile? file)
+        [Authorize(Policy = "Update")]
+        public async Task<IActionResult> Update(int productId, Product product, IFormFile? file, string? libraryImage, bool removeImage)
         {
             var existpro = await _product.GetById(productId);
-            if (existpro == null)
-            {
-                return NotFound();
-            }
+            if (existpro == null) return NotFound();
 
-            if (file != null && file.Length > 0)
-            {
-                string filename = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
-                var directory = Path.Combine(_enviroment.WebRootPath, "images");
+            CopyForm(product, existpro);
+            await ValidateProduct(existpro);
+            if (!ModelState.IsValid) return await FormView("Edit", existpro);
 
-                if (!Directory.Exists(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
+            var oldImage = existpro.Image;
+            if (removeImage) existpro.Image = null;
+            if (!await SaveImage(existpro, file, libraryImage)) return await FormView("Edit", existpro);
 
-                string filePath = Path.Combine(directory, filename);
-
-                // Delete old image 
-                if (!string.IsNullOrEmpty(existpro.Image))
-                {
-                    string oldFilePath = Path.Combine(directory, existpro.Image);
-                    if (System.IO.File.Exists(oldFilePath))
-                    {
-                        System.IO.File.Delete(oldFilePath);
-                    }
-                }
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(stream);
-                }
-                existpro.Image = filename;
-            }
-            // keep the  image if no new image is uploaded
-            else
-            {
-                existpro.Image = existpro.Image;
-            }
-
-           
-            existpro.ProductName = product.ProductName;
-            existpro.Price = product.Price;
-            existpro.Currency = product.Currency;
-            existpro.CategoryId = product.CategoryId;
-            existpro.SupplierId = product.SupplierId;
-            existpro.StockQuantity = product.StockQuantity;
-            existpro.Description = product.Description;
-
-            if (!ModelState.IsValid)
-            {
-                return View("Edit", existpro);
-            }
-            var result = await _product.update(existpro);
-            if (result)
-            {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Product Has Been updated Success Fully...!";
-                return RedirectToAction("Index",result);
-            }
-
-            return View("Edit", existpro);
+            await _product.update(existpro);
+            // A picture changed to another one from the library stays in the library
+            if (oldImage != existpro.Image && string.IsNullOrEmpty(libraryImage)) await _image.DeleteAsync(oldImage, ImageFolder.Products);
+            this.ToastSuccess($"{existpro.ProductName} was updated.");
+            return RedirectToAction("Index");
         }
 
         [HttpGet]
-        public async Task<IActionResult> Delete(int  productId)
+        [Authorize(Policy = "Delete")]
+        public async Task<IActionResult> Delete(int productId)
         {
-            var categories = await _conntext.categories.ToListAsync();
-
-            var suppliers = await _conntext.suppliers.ToListAsync();
-            
-
-
             var product = await _product.GetById(productId);
-            if (product == null)
-            {
-                return NotFound();
-            }
-
-
-            ViewBag.Category = new SelectList(categories, "CategoryId", "CategoryName", product.CategoryId);
-            ViewBag.Supplier = new SelectList(suppliers, "SupplierId", "SupplierName", product.SupplierId);
-
+            if (product == null) return NotFound();
             return View("Delete", product);
         }
+
         [HttpPost]
-        public async Task<IActionResult> Destroy(Product product)
+        [Authorize(Policy = "Delete")]
+        public async Task<IActionResult> Destroy(int productId)
         {
-            if (!string.IsNullOrEmpty(product.Image))
+            // Read the image name from the database, never from the form
+            var product = await _product.GetById(productId);
+            if (product == null) return NotFound();
+
+            if (await _product.delete(product))
             {
-                var directory = Path.Combine(_enviroment.WebRootPath, "images");
-                string filepath = Path.Combine(directory, product.Image);
-                if (System.IO.File.Exists(filepath))
-                {
-                    System.IO.File.Delete(filepath);
-                }
+                await _image.DeleteAsync(product.Image, ImageFolder.Products);
+                this.ToastSuccess($"{product.ProductName} was deleted.");
             }
-            var result = await _product.delete(product);
-            if (result)
+            else
             {
-                return RedirectToAction("Index");
+                this.ToastWarning("This product has sales, so it cannot be deleted. Edit it and turn off \"Show on POS\" instead.");
             }
-            return View("Delete");
+            return RedirectToAction("Index");
+        }
+
+        private static void CopyForm(Product from, Product to)
+        {
+            to.ProductName = from.ProductName?.Trim();
+            to.Barcode = string.IsNullOrWhiteSpace(from.Barcode) ? null : from.Barcode.Trim();
+            to.Price = from.Price;
+            to.Currency = from.Currency;
+            to.CategoryId = from.CategoryId;
+            to.SupplierId = from.SupplierId;
+            to.Description = from.Description;
+            to.IsActive = from.IsActive;
+        }
+
+        private async Task ValidateProduct(Product product)
+        {
+            if (string.IsNullOrWhiteSpace(product.ProductName)) ModelState.AddModelError("ProductName", "Please enter the product name.");
+            if (product.Price == null) ModelState.AddModelError("Price", "Please enter the price.");
+            if (!MoneyHelper.IsValidCurrency(product.Currency)) ModelState.AddModelError("Currency", "Please select USD or KHR.");
+            if (product.Barcode != null && await _product.BarcodeExists(product.Barcode, product.ProductId))
+                ModelState.AddModelError("Barcode", "Another product already uses this barcode.");
+        }
+
+        private async Task<bool> SaveImage(Product product, IFormFile? file, string? libraryImage)
+        {
+            if (file == null || file.Length == 0)
+            {
+                if (_image.Exists(libraryImage, ImageFolder.Products)) product.Image = Path.GetFileName(libraryImage);
+                return true;
+            }
+            var (fileName, error) = await _image.UploadAsync(file, ImageFolder.Products);
+            if (error != null)
+            {
+                ModelState.AddModelError("Image", error);
+                return false;
+            }
+            product.Image = fileName;
+            return true;
+        }
+
+        private async Task<IActionResult> FormView(string view, Product product)
+        {
+            ViewBag.Category = new SelectList(await _cateogy.GetAll(), "CategoryId", "CategoryName", product.CategoryId);
+            ViewBag.Supplier = new SelectList(await _supplier.GetAll(), "SupplierId", "SupplierName", product.SupplierId);
+            return View(view, product);
         }
     }
 }

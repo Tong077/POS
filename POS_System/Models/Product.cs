@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace POS_System.Models
@@ -9,6 +9,10 @@ namespace POS_System.Models
         public int ProductId { get; set; }
         public string? ProductName { get; set; }
         public string? Description { get; set; }
+
+        [MaxLength(64)]
+        public string? Barcode { get; set; }
+        public bool IsActive { get; set; } = true; // false = hidden from the POS screen
         public string? Image { get; set; }
         public string? Currency { get; set; }
 
@@ -21,7 +25,7 @@ namespace POS_System.Models
         [ForeignKey("Supplier")]
         public int? SupplierId { get; set; }
 
-        [Range(0, double.MaxValue, ErrorMessage = "Stock Quantity must be a positive number.")]
+        // Real stock lives in Inventory. This is only filled from Inventory for showing in lists.
         public decimal? StockQuantity { get; set; }
 
         public Category? Category { get; set; }

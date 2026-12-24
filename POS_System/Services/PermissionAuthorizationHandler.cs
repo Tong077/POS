@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using POS_System.Service;
 using POS_System.Services;
 using System.Security.Claims;
@@ -18,6 +18,13 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         if (string.IsNullOrEmpty(userId))
         {
             context.Fail();
+            return;
+        }
+
+        // Admin can do everything
+        if (context.User.IsInRole("Admin"))
+        {
+            context.Succeed(requirement);
             return;
         }
 

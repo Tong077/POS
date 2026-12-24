@@ -1,7 +1,6 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Build.Framework;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 using POS_System.Data;
@@ -12,7 +11,12 @@ using POS_System.Services;
 
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    // Every POST form must come from our own pages
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+});
+builder.Services.AddMemoryCache();
 
 var connectionString = builder.Configuration.GetConnectionString("MyConnection");
 builder.Services.AddDbContext<EntityConntext>(options =>
@@ -25,7 +29,15 @@ builder.Services.AddScoped<ICustomerRepository, CustomerService>();
 builder.Services.AddScoped<IProductRepository, ProductService>();
 builder.Services.AddScoped<ISupplierRepository, SupplierService>();
 builder.Services.AddScoped<IInventoryRepository, InventoryService>();
+builder.Services.AddScoped<ICashShiftRepository, CashShiftService>();
 builder.Services.AddScoped<IPosRepository, PosService>();
+builder.Services.AddScoped<ISettingRepository, SettingService>();
+builder.Services.AddScoped<IImageRepository, ImageService>();
+builder.Services.AddScoped<ISmartRepository, SmartService>();
+builder.Services.AddSingleton<IKhqrRepository, KhqrService>();
+builder.Services.AddSingleton<TelegramService>();
+builder.Services.AddSingleton<ITelegramRepository>(s => s.GetRequiredService<TelegramService>());
+builder.Services.AddHostedService(s => s.GetRequiredService<TelegramService>());
 builder.Services.AddScoped<ICurrencyRepository, CurrencyService>();
 builder.Services.AddScoped<IApplicationRoleRepository, ApplicationRoleService>();
 builder.Services.AddScoped<IApplyPermissionRepository, ApplyPermissionService>();
@@ -44,20 +56,26 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     options.Password.RequiredLength = 6;
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequireUppercase = false;
-    options.User.RequireUniqueEmail = false;
+    options.User.RequireUniqueEmail = true;
     options.User.AllowedUserNameCharacters = ""; // Remove restrictions on username characters
+
+    // 5 wrong passwords = wait 10 minutes
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
 })
 .AddEntityFrameworkStores<EntityConntext>()
 .AddDefaultTokenProviders();
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.LoginPath = "/Account/Login";
-        options.AccessDeniedPath = "/Account/AccessDenied";
-        options.LogoutPath = "/Account/Logout";
-    });
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+    options.LogoutPath = "/Account/Logout";
+    options.ExpireTimeSpan = TimeSpan.FromHours(12);
+});
 
+// Deleted users and changed roles take effect within 1 minute
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
 
 builder.Services.AddSession(options =>
 {
@@ -67,8 +85,11 @@ builder.Services.AddSession(options =>
 });
 var app = builder.Build();
 
-app.UseDeveloperExceptionPage();
-app.UseHsts();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+}
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
@@ -82,14 +103,7 @@ app.UseAuthorizationLogging();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Account}/{action=Login}/{id?}");
+    pattern: "{controller=Account}/{action=Login}/{id?}")
+    .RequireAuthorization(); // every page needs login, except [AllowAnonymous]
 
 app.Run();
-
-
-
-
-
-
-
-

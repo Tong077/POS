@@ -1,125 +1,83 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using POS_System.Data;
+using POS_System.Helpers;
 using POS_System.Models;
 using POS_System.Service;
 
 namespace POS_System.Controllers
 {
+    [Authorize(Roles = "Admin")]
     public class RolesController : Controller
     {
         private readonly IApplicationRoleRepository _roles;
-        private readonly EntityConntext _context;
-        private readonly UserManager<ApplicationUser> _userManager;
-        public RolesController(IApplicationRoleRepository roles, EntityConntext context, UserManager<ApplicationUser> userManager)
+        public RolesController(IApplicationRoleRepository roles)
         {
             _roles = roles;
-            _context = context;
-            _userManager = userManager;
         }
+
         public async Task<IActionResult> Index()
         {
-            var role = await _roles.GetAllRolesAsync();
-            return View("Index", role);
+            return View("Index", await _roles.GetAllRolesAsync());
         }
+
         [HttpGet]
-        public async Task<IActionResult> Create()
+        public IActionResult Create()
         {
-            // Allow access if no roles exist
-            if (!await _context.ApplicationRoles.AnyAsync())
-            {
-                return View("Create", new ApplicationRole());
-            }
-
-           
-            if (!User.IsInRole("Admin"))
-            {
-                return Forbid();
-            }
-
-            return View("Create", new ApplicationRole());
+            return View("Create", new ApplicationRole { IsActive = true });
         }
 
-       
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Store(ApplicationRole role)
         {
-            bool noRolesExisted = !await _context.ApplicationRoles.AnyAsync();
-            bool isFirstUser = User.Identity!.IsAuthenticated && !User.IsInRole("Admin");
+            if (string.IsNullOrWhiteSpace(role.RoleName)) ModelState.AddModelError("RoleName", "Please enter the role name.");
+            if (!ModelState.IsValid) return View("Create", role);
 
-            if (!ModelState.IsValid)
+            role.Id = 0;
+            role.RoleName = role.RoleName!.Trim();
+            if (await _roles.create(role))
             {
-                return View("Create", role);
-            }
-
-            var success = await _roles.create(role);
-            if (success)
-            {
-                // If this is the first role and the user is not in any role, assign it to them
-                if (noRolesExisted && isFirstUser)
-                {
-                    var user = await _userManager.FindByNameAsync(User.Identity.Name);
-                    if (user != null)
-                    {
-                        await _userManager.AddToRoleAsync(user, role.RoleName);
-                    }
-                }
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Role Has Been Create Success Fully...!";
+                this.ToastSuccess("The role was added.");
                 return RedirectToAction("Index");
             }
-
-            TempData["toastr-type"] = "error";
-            TempData["toastr-message"] = "Failed to create role. A role with this name may already exist...!";
-           
+            this.ToastError("A role with this name already exists.");
             return View("Create", role);
         }
+
         [HttpGet]
         public async Task<IActionResult> Edit(Guid id)
         {
             var role = await _roles.GetRoleByIdAsync(id);
-            return View("Edit",role);
+            if (role == null) return NotFound();
+            return View("Edit", role);
         }
+
         [HttpPost]
         public async Task<IActionResult> Update(ApplicationRole role)
         {
-
-            if (!ModelState.IsValid)
+            if (!ModelState.IsValid) return View("Edit", role);
+            if (await _roles.update(role))
             {
-                return View("Create", role);
-            }
-            var success = await _roles.update(role);
-            if (success)
-            {
+                this.ToastSuccess("The role was updated.");
                 return RedirectToAction("Index");
             }
+            this.ToastError("The role was not saved. The name may already exist, or it is the Admin role.");
             return View("Edit", role);
         }
+
         [HttpGet]
         public async Task<IActionResult> Delete(Guid id)
         {
             var role = await _roles.GetRoleByIdAsync(id);
+            if (role == null) return NotFound();
             return View("Delete", role);
         }
+
         [HttpPost]
         public async Task<IActionResult> Destroy(ApplicationRole role)
         {
-
-            if (!ModelState.IsValid)
-            {
-                return View("Delete", role);
-            }
-            var success = await _roles.delete(role);
-            if (success)
-            {
-                return RedirectToAction("Index");
-            }
-            return View("Delete", role);
+            if (await _roles.delete(role)) this.ToastSuccess("The role was deleted.");
+            else this.ToastWarning("This role is still used by people (or it is Admin), so it cannot be deleted.");
+            return RedirectToAction("Index");
         }
-
-        //[HttpGet]
-       
     }
 }

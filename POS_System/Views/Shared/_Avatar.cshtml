@@ -1,0 +1,10 @@
+@* Usage: <partial name="_Avatar" model='(imagePath, name, "big")' /> *@
+@model (string? Image, string? Name, string Size)
+@if (!string.IsNullOrEmpty(Model.Image))
+{
+    <img src="@Model.Image" class="user-avatar @Model.Size" alt="@Model.Name" />
+}
+else
+{
+    <span class="user-avatar @Model.Size">@(string.IsNullOrEmpty(Model.Name) ? "?" : Model.Name.Substring(0, 1).ToUpper())</span>
+}

@@ -1,0 +1,65 @@
+@model POS_System.Models.Product
+@inject POS_System.Service.IImageRepository Image
+@* Used by Create and Edit *@
+<div class="form-row">
+    <div class="form-group col-md-6">
+        <label asp-for="ProductName">Product name <span class="required-star" style="color:red">*</span></label>
+        <input type="text" class="form-control" asp-for="ProductName" required />
+        <span asp-validation-for="ProductName" class="text-danger"></span>
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="Barcode">Barcode</label>
+        <input type="text" class="form-control" asp-for="Barcode" maxlength="64" placeholder="Click here and scan" autocomplete="off" onkeydown="if (event.key === 'Enter') event.preventDefault()" />
+        <span asp-validation-for="Barcode" class="text-danger"></span>
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="Price">Selling price <span class="required-star" style="color:red">*</span></label>
+        <input type="number" step="0.01" min="0" class="form-control" asp-for="Price" required />
+        <span asp-validation-for="Price" class="text-danger"></span>
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="Currency">Currency</label>
+        <select asp-for="Currency" class="form-control">
+            <option value="USD">USD ($)</option>
+            <option value="KHR">KHR (៛)</option>
+        </select>
+        <span asp-validation-for="Currency" class="text-danger"></span>
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="CategoryId">Category</label>
+        <select asp-for="CategoryId" asp-items="@ViewBag.Category" class="form-control"><option value="">No category</option></select>
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="SupplierId">Supplier</label>
+        <select asp-for="SupplierId" asp-items="@ViewBag.Supplier" class="form-control"><option value="">No supplier</option></select>
+    </div>
+    <div class="form-group col-md-6">
+        <label for="file">Picture (JPG, PNG, GIF, WEBP, max 5MB)</label>
+        <div class="custom-file">
+            <input type="file" class="custom-file-input" id="file" name="file" accept="image/*" data-preview="productPreview">
+            <label class="custom-file-label" for="file">Choose file</label>
+        </div>
+        <span asp-validation-for="Image" class="text-danger"></span>
+        <input type="hidden" name="libraryImage" id="libraryImage" />
+        <button type="button" class="btn btn-sm btn-light mt-2" data-library="@Url.Action("GetProductImages", "Image")" data-target-input="libraryImage" data-preview="productPreview"><i class="icon-picture mr-2"></i>Choose from pictures</button>
+        <img id="productPreview" class="image-preview" src="@Image.GetUrl(Model.Image, "products")" alt="Product picture" hidden="@string.IsNullOrEmpty(Model.Image)" />
+        @if (!string.IsNullOrEmpty(Model.Image))
+        {
+            <div class="custom-control custom-checkbox mt-2"><input type="checkbox" class="custom-control-input" id="removeImage" name="removeImage" value="true" /><label class="custom-control-label" for="removeImage">Remove this picture</label></div>
+        }
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="Description">Description</label>
+        <input type="text" class="form-control" asp-for="Description" />
+    </div>
+    <div class="form-group col-12">
+        <div class="custom-control custom-checkbox">
+            <input asp-for="IsActive" class="custom-control-input" />
+            <label asp-for="IsActive" class="custom-control-label">Show on POS</label>
+        </div>
+    </div>
+</div>
+<div class="d-flex justify-content-end" style="gap: 8px;">
+    <a asp-action="Index" class="btn btn-light">Cancel</a>
+    <button type="submit" class="btn btn-primary">Save product</button>
+</div>

@@ -1,0 +1,73 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using POS_System.Helpers;
+using POS_System.Models;
+using POS_System.Service;
+
+namespace POS_System.Controllers
+{
+    [Authorize(Policy = "Create")]
+    public class ShiftController : Controller
+    {
+        private readonly ICashShiftRepository _shift;
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ISettingRepository _setting;
+        private readonly ITelegramRepository _telegram;
+        public ShiftController(ICashShiftRepository shift, UserManager<ApplicationUser> userManager, ISettingRepository setting, ITelegramRepository telegram)
+        {
+            _shift = shift;
+            _userManager = userManager;
+            _setting = setting;
+            _telegram = telegram;
+        }
+
+        private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+        // Admin sees every shift, a cashier sees only their own
+        public async Task<IActionResult> Index()
+        {
+            ViewBag.OpenShift = await _shift.GetOpenShiftAsync(UserId);
+            return View("Index", await _shift.GetAllAsync(User.IsInRole("Admin") ? null : UserId));
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Open(decimal openingUSD, decimal openingKHR)
+        {
+            if (!ModelState.IsValid) { this.ToastError("Please enter valid amounts."); return RedirectToAction("Index"); }
+
+            var user = await _userManager.GetUserAsync(User);
+            var (success, error) = await _shift.OpenAsync(UserId, user?.DisplayUsername ?? user?.Email, openingUSD, openingKHR);
+            if (!success) { this.ToastError(error!); return RedirectToAction("Index"); }
+
+            this.ToastSuccess("Shift opened. Have a good day!");
+            return RedirectToAction("pos", "Pos");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Close(decimal countedUSD, decimal countedKHR, string? note)
+        {
+            if (!ModelState.IsValid) { this.ToastError("Please enter valid amounts."); return RedirectToAction("Index"); }
+
+            var (success, error, shift) = await _shift.CloseAsync(UserId, countedUSD, countedKHR, note);
+            if (!success) this.ToastError(error!);
+            else if (shift!.CountedUSD == shift.ExpectedUSD && shift.CountedKHR == shift.ExpectedKHR) this.ToastSuccess("Shift closed. The cash is correct!");
+            else this.ToastWarning("Shift closed, but the cash does not match. Please check the difference.");
+
+            if (success) SendAlert(shift!);
+            return RedirectToAction("Index");
+        }
+
+        private void SendAlert(CashShift shift)
+        {
+            static string Line(decimal? counted, decimal expected, string currency)
+            {
+                var difference = (counted ?? 0) - expected;
+                return $"{MoneyHelper.Format(counted, currency)} ({(difference == 0 ? "correct" : (difference > 0 ? "over " : "short ") + MoneyHelper.Format(Math.Abs(difference), currency))})";
+            }
+            var settings = _setting.Get();
+            _telegram.Send(settings, $"🕘 {settings.ShopName}: {shift.CashierName} closed the shift\nCash $: {Line(shift.CountedUSD, shift.ExpectedUSD, "USD")}\nCash ៛: {Line(shift.CountedKHR, shift.ExpectedKHR, "KHR")}");
+        }
+    }
+}

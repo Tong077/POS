@@ -1,4 +1,4 @@
-﻿@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService AuthorizationService
 @model IEnumerable<POS_System.Models.DTO.UserViewModel>
 @{
@@ -10,14 +10,14 @@
 <div class="card">
     <div class="card-body">
         <div class="card-title">
-            <h4>User List</h4>
+            <h4>Users</h4>
         </div>
         <p>
             @{
                 var result = await AuthorizationService.AuthorizeAsync(User, "Create");
                 if(result.Succeeded)
                 {
-                    <a asp-action="Create" class="btn btn-sm btn-success"><i class="fa-solid fa-plus"></i></a>
+                    <a asp-action="Register" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add new</a>
                 }
             }
         </p>
@@ -27,7 +27,7 @@
                     <th>Username</th>
                     <th>Email</th>
                     <th>Roles</th>
-                    <th>Images</th>
+                    <th></th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -39,19 +39,12 @@
                         <td>@user.Email</td>
                         <td>@string.Join(", ", user.Roles)</td>
                         <td class="text-center">
-                            @if (!string.IsNullOrEmpty(user.ImagePath))
-                            {
-                                <img src="@user.ImagePath" class="img-fluid img-thumbnail" style="max-width: 50px; max-height: 70px;" />
-                            }
-                            else
-                            {
-                                <span>No Image</span>
-                            }
+                            <partial name="_Avatar" model="((string?)user.ImagePath, user.DisplayUsername, string.Empty)" />
                         </td>
                         <td>
                             <!-- Optional actions like Edit or Delete -->
-                            <a asp-action="Edit" asp-route-id="@user.Id" class="btn btn-sm btn-primary btn-sm"><i class="fa-solid fa-pen-nib"></i></a>
-                            <a asp-action="Delete" asp-route-id="@user.Id" class="btn btn-sm btn-danger btn-sm"><i class="fa-solid fa-trash"></i></a>
+                            <a asp-action="Edit" asp-route-id="@user.Id" class="btn btn-sm btn-primary btn-sm"><i class="fa-solid fa-pen"></i></a>
+                            <a asp-action="Delete" asp-route-id="@user.Id" class="btn btn-sm btn-light"><i class="fa-solid fa-trash"></i></a>
                         </td>
                     </tr>
                 }

@@ -1,5 +1,6 @@
-﻿@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService AuthorizationService
+@inject POS_System.Service.ISettingRepository Setting
 @model X.PagedList.IPagedList<POS_System.Models.Customer>
 @using X.PagedList.Mvc.Core
 @using X.PagedList
@@ -21,7 +22,7 @@
                     var result = await AuthorizationService.AuthorizeAsync(User, "Create");
                     if (result.Succeeded)
                     {
-                        <a asp-action="Create" class="btn btn-sm btn-success"><i class="fa-solid fa-plus"></i></a>
+                        <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add new</a>
                     }
                 }
             </p>
@@ -35,6 +36,7 @@
                             <th>Email</th>
                             <th>Phone</th>
                             <th>Address</th>
+                            @if (Setting.Get().PointsOn) { <th class="num">Points</th> }
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -47,14 +49,15 @@
                                 <td>@item.Email</td>
                                 <td>@item.Phone</td>
                                 <td>@item.Address</td>
+                                @if (Setting.Get().PointsOn) { <td class="num"><span class="tag good">@item.Points.ToString("N0")</span></td> }
                                 <td>
                                     @if (edit.Succeeded)
                                     {
-                                        <a class="mr-2 btn btn-sm btn-primary" asp-controller="Customer" asp-action="Edit" asp-route-CustomerId="@item.CustomerId"><i class="fa-solid fa-pen-nib"></i></a>
+                                        <a class="mr-2 btn btn-sm btn-primary" asp-controller="Customer" asp-action="Edit" asp-route-CustomerId="@item.CustomerId"><i class="fa-solid fa-pen"></i></a>
                                     }
                                     @if (delete.Succeeded)
                                     {
-                                        <a asp-controller="Customer" class="btn btn-sm btn-danger" asp-action="Delete" asp-route-CustomerId="@item.CustomerId"><i class="fa-solid fa-trash"></i></a>
+                                        <a asp-controller="Customer" class="btn btn-sm btn-light" asp-action="Delete" asp-route-CustomerId="@item.CustomerId"><i class="fa-solid fa-trash"></i></a>
                                     }
                                 </td>
                             </tr>

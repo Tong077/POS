@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Models;
@@ -52,30 +52,31 @@ namespace POS_System.Service
             if (fromCurrency == toCurrency)
                 return 1m;
 
-            // Convert date to local time since EffectiveDate is stored as local
+            var khrPerUsd = await GetKhrPerUsdAsync(date);
+            return toCurrency == "KHR" ? khrPerUsd : 1m / khrPerUsd;
+        }
+
+        // The rate is typed as "riel for 1 USD" (e.g. 4100). This returns that number for the given date.
+        public async Task<decimal> GetKhrPerUsdAsync(DateTime date)
+        {
+            // EffectiveDate is stored as local time
             var localDate = date.Kind == DateTimeKind.Utc ? date.ToLocalTime() : date;
 
             var rate = await _context.currencies
-                .Where(c => c.FromCurrency == fromCurrency && c.ToCurrency == toCurrency && c.EffectiveDate <= localDate)
+                .Where(c => ((c.FromCurrency == "USD" && c.ToCurrency == "KHR") || (c.FromCurrency == "KHR" && c.ToCurrency == "USD"))
+                            && c.EffectiveDate <= localDate && c.ExchangeRate > 0)
                 .OrderByDescending(c => c.EffectiveDate)
+                .ThenByDescending(c => c.IsBaseRate)
+                .ThenByDescending(c => c.CurrencyId)
                 .Select(c => c.ExchangeRate)
                 .FirstOrDefaultAsync();
 
-            if (rate.HasValue && rate > 0)
-                return rate.Value;
+            if (rate is null or <= 0)
+                throw new InvalidOperationException("Please add the USD/KHR exchange rate first.");
 
-            var reverseRate = await _context.currencies
-                .Where(c => c.FromCurrency == toCurrency && c.ToCurrency == fromCurrency && c.EffectiveDate <= localDate)
-                .OrderByDescending(c => c.EffectiveDate)
-                .Select(c => c.ExchangeRate)
-                .FirstOrDefaultAsync();
-
-            if (reverseRate.HasValue && reverseRate > 0)
-                return 1m / reverseRate.Value;
-
-            throw new InvalidOperationException(
-                $"No exchange rate found for {fromCurrency} to {toCurrency} or its reverse (effective on or before {localDate:yyyy-MM-dd HH:mm}).");
+            return rate.Value >= 1 ? rate.Value : 1m / rate.Value;
         }
+
         public async Task<Currency> GetLatestExchangeRateAsync(string fromCurrency, string toCurrency)
         {
             return await _context.currencies

@@ -1,76 +1,52 @@
-﻿@using Microsoft.AspNetCore.Authorization
+@inject POS_System.Service.IImageRepository Image
+@using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService AuthorizationService
 @model IEnumerable<POS_System.Models.Product>
 @{
-    ViewData["Title"] = "Product";
-}
-@{
+    ViewData["Title"] = "Products";
+    var create = await AuthorizationService.AuthorizeAsync(User, "Create");
     var edit = await AuthorizationService.AuthorizeAsync(User, "Update");
-
     var delete = await AuthorizationService.AuthorizeAsync(User, "Delete");
-
 }
 <div class="card">
     <div class="card-body">
-        <div class="card-title">
-            <h4>Product </h4>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="card-title mb-0">Products</h4>
+            @if (create.Succeeded) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add product</a> }
         </div>
-        <p>
-            @{
-                var result = await AuthorizationService.AuthorizeAsync(User, "Create");
-                if (result.Succeeded)
-                {
-                    <a asp-action="Create" class="btn btn-sm btn-success"><i class="fa-solid fa-plus"></i></a>
-                }
-            }
-        </p>
-        <div class="table-responsive">
-
-            <table class="table table-bordered">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>ProductName</th>
-                        <th>Pric</th>
-                        <th>Currency</th>
-                        <th>Category Name </th>
-                        <th>Supplier Name</th>
-                        <th>StockQuantity</th>
-                        <th>Description </th>
-                        <th>Image</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var pro in Model)
-                    {
-                        <tr>
-                            <td>@Html.DisplayFor(modelItem => pro.ProductId) </td>
-                            <td>@Html.DisplayFor(modelItem => pro.ProductName)</td>
-                            <td>@Html.DisplayFor(modelItem => pro.Price) </td>
-                            <td>@Html.DisplayFor(modelItem => pro.Currency)</td>
-                            <td> @Html.DisplayFor(modelItem => pro.Category!.CategoryName) </td>
-                            <td>@Html.DisplayFor(modelItem => pro.Supplier!.SupplierName)</td>
-                            <td>@Html.DisplayFor(modelItem => pro.StockQuantity) </td>
-                            <td> @Html.DisplayFor(modelItem => pro.Description)</td>
-                            <td class="text-center"><img src="~/images/@pro.Image" class="img-fluid img-thumbnail" style="max-width: 50px; max-height: 70px;" /></td>
-                            <td>
-                                @if (edit.Succeeded)
-                                {
-                                    <a class="mr-2 btn btn-sm btn-primary" asp-controller="Product" asp-action="Edit" asp-route-productId="@pro.ProductId"><i class="fa-solid fa-pen-nib"></i></a>
-                                }
-                                @if (delete.Succeeded)
-                                {
-                                    <a asp-controller="Product" class="btn btn-sm btn-danger" asp-action="Delete" asp-route-productId="@pro.ProductId"><i class="fa-solid fa-trash"></i></a>
-                                }
-                            </td>
-
-
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+        @if (!Model.Any())
+        {
+            <div class="empty-state"><i class="fa-solid fa-box-open"></i>No products yet.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead><tr><th></th><th>Product</th><th>Barcode</th><th>Category</th><th>Supplier</th><th class="num">Price</th><th class="num">In stock</th><th>POS</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var pro in Model)
+                        {
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(pro.Image)) { <img src="@Image.GetUrl(pro.Image, "products")" class="thumb" alt="" loading="lazy" /> }
+                                    else { <span class="thumb"><i class="fa-solid fa-box"></i></span> }
+                                </td>
+                                <td><strong>@pro.ProductName</strong><br /><small class="text-muted">@pro.Description</small></td>
+                                <td>@pro.Barcode</td>
+                                <td>@pro.Category?.CategoryName</td>
+                                <td>@pro.Supplier?.SupplierName</td>
+                                <td class="num">@MoneyHelper.Format(pro.Price, pro.Currency)</td>
+                                <td class="num">@pro.StockQuantity?.ToString("0.##")</td>
+                                <td><span class="tag @(pro.IsActive ? "good" : "")">@(pro.IsActive ? "Shown" : "Hidden")</span></td>
+                                <td class="text-nowrap">
+                                    @if (edit.Succeeded) { <a class="btn btn-sm btn-primary" asp-action="Edit" asp-route-productId="@pro.ProductId" aria-label="Edit @pro.ProductName"><i class="fa-solid fa-pen"></i></a> }
+                                    @if (delete.Succeeded) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-productId="@pro.ProductId" aria-label="Delete @pro.ProductName"><i class="fa-solid fa-trash"></i></a> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     </div>
 </div>
-

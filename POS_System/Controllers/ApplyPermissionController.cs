@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using POS_System.Helpers;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using System.Threading.Tasks;
 
 namespace POS_System.Controllers
 {
+    [Authorize(Roles = "Admin")]
     public class ApplyPermissionController : Controller
     {
         private readonly IApplyPermissionRepository _permissionRepository;
@@ -30,7 +32,7 @@ namespace POS_System.Controllers
         public async Task<IActionResult> Create()
         {
 
-            ViewBag.Users = new SelectList(_context.Users, "Id", "UserName");
+            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername");
             ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name");
             return View(new RolePermission());
         }
@@ -45,14 +47,13 @@ namespace POS_System.Controllers
                 var result = await _permissionRepository.AddPermissionAsync(model.UserID, model.PermissionId);
                 if (result)
                 {
-                    TempData["toastr-type"] = "success";
-                    TempData["toastr-message"] = "Create Permission successfully!";
+                    this.ToastSuccess("The permission was given to the user.");
                     return RedirectToAction("Index");
                 }
-                ModelState.AddModelError("", "Failed to add permission.");
+                ModelState.AddModelError("", "This user already has this permission.");
             }
 
-            ViewBag.Users = new SelectList(_context.Users, "Id", "UserName");
+            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername");
             ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name");
             return View("Create", model);
         }
@@ -67,7 +68,7 @@ namespace POS_System.Controllers
                 return NotFound();
             }
 
-            ViewBag.Users = new SelectList(_context.Users, "Id", "UserName", rolePermission.UserID);
+            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername", rolePermission.UserID);
             ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name", rolePermission.PermissionId);
             return View(rolePermission);
         }
@@ -81,15 +82,13 @@ namespace POS_System.Controllers
                 var result = await _permissionRepository.EditAsync(id, model.UserID, model.PermissionId);
                 if (result)
                 {
-                    TempData["toastr-type"] = "success";
-                    TempData["toastr-message"] = "Update Permission successfully!";
+                    this.ToastSuccess("The permission was updated.");
                     return RedirectToAction("Index");
                 }
-                TempData["toastr-type"] = "error";
-                TempData["toastr-message"] = "Failed to update permission ...!";
+                this.ToastError("Failed to update permission ...!");
             }
 
-            ViewBag.Users = new SelectList(_context.Users, "Id", "UserName", model.UserID);
+            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername", model.UserID);
             ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name", model.PermissionId);
             return View(model);
         }
@@ -105,7 +104,7 @@ namespace POS_System.Controllers
                 return NotFound();
             }
 
-            ViewBag.Users = new SelectList(_context.Users, "Id", "UserName", rolePermission.UserID);
+            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername", rolePermission.UserID);
             ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name", rolePermission.PermissionId);
             return View(rolePermission);
         }
@@ -119,15 +118,13 @@ namespace POS_System.Controllers
                 var result = await _permissionRepository.DeleteAsync(id, model.UserID, model.PermissionId);
                 if (result)
                 {
-                    TempData["toastr-type"] = "success";
-                    TempData["toastr-message"] = "Update Permission successfully!";
+                    this.ToastSuccess("The permission was removed.");
                     return RedirectToAction("Index");
                 }
-                TempData["toastr-type"] = "error";
-                TempData["toastr-message"] = "Failed to update permission ...!";
+                this.ToastError("The permission was not removed.");
             }
 
-            ViewBag.Users = new SelectList(_context.Users, "Id", "UserName", model.UserID);
+            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername", model.UserID);
             ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name", model.PermissionId);
             return View(model);
         }

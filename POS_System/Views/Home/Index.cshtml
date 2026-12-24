@@ -1,70 +1,102 @@
-﻿@{
-    ViewData["Title"] = "Dashborad";
+@using POS_System.Models.DTO
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
+@{
+    ViewData["Title"] = "Dashboard";
+    var reorder = (List<ReorderSuggestion>)ViewBag.Reorder;
+    var tips = (List<SmartTip>)ViewBag.Tips;
+    var forecast = (SalesForecast?)ViewBag.Forecast;
+    var steps = (List<SetupStep>)ViewBag.Steps;
+    var next = steps.FirstOrDefault(s => !s.Done);
+    var canSetup = (await AuthorizationService.AuthorizeAsync(User, "Create")).Succeeded;
 }
-<section>
-    <div class="row">
-        <div class="col-lg-3 col-sm-6">
-            <div class="card gradient-1">
-                <div class="card-body">
-                    <h3 class="card-title text-white">Products Sold</h3>
-                    <div class="d-inline-block">
-                        <h2 class="text-white">@ViewBag.TotalProductsSold</h2>
-                        <p class="text-white mb-0">@ViewBag.MonthYear</p>
-                    </div>
-                    <span class="float-right display-5 opacity-5">
-                        <i class="fa fa-shopping-cart"></i>
-                    </span>
-                </div>
-
-            </div>
-        </div>
-        <!-- Profit in USD Card -->
-        <div class="col-lg-3 col-sm-6">
-            <div class="card gradient-2">
-                <div class="card-body">
-                    <h3 class="card-title text-white">Profit (USD)</h3>
-                    <div class="d-inline-block">
-                        <h2 class="text-white">@ViewBag.ProfitUSD.ToString("N2") USD</h2>
-                        <p class="text-white mb-0">@ViewBag.MonthYear</p>
-                    </div>
-                    <span class="float-right display-5 opacity-5">
-                        <i class="fa fa-money"></i>
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Profit in KHR Card -->
-        <div class="col-lg-3 col-sm-6">
-            <div class="card gradient-2">
-                <div class="card-body">
-                    <h3 class="card-title text-white">Profit (KHR)</h3>
-                    <div class="d-inline-block">
-                        <h2 class="text-white">@ViewBag.ProfitKHR.ToString("N0") KHR</h2>
-                        <p class="text-white mb-0">@ViewBag.MonthYear</p>
-                    </div>
-                    <span class="float-right display-5 opacity-5">
-                        <i class="fa fa-money"></i>
-                    </span>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-3 col-sm-6">
-            <div class="card gradient-3">
-                <div class="card-body">
-                    <h3 class="card-title text-white">All Customers</h3>
-                    <div class="d-inline-block">
-                        <h2 class="text-white">@ViewData["CustomerCount"] </h2>
-                        <p class="text-white mb-0">@ViewBag.MonthYear</p>
-                    </div>
-                    <span class="float-right display-5 opacity-5"><i class="fa fa-users"></i></span>
-                </div>
-            </div>
+@if (canSetup && next != null)
+{
+    <div class="card">
+        <div class="card-body">
+            <h4 class="card-title">Get your shop ready</h4>
+            <p>@steps.Count(s => s.Done) of @steps.Count steps are done. Next: @next.Text.ToLower().</p>
+            <ol class="setup-steps">
+                @foreach (var step in steps)
+                {
+                    <li class="@(step.Done ? "done" : step == next ? "next" : "")">
+                        <a href="@Url.Content(step.Url)">
+                            <i class="@(step.Done ? "icon-check" : "icon-arrow-right-circle")"></i>
+                            <span>@step.Text@if (step.Done) { <span class="sr-only"> (done)</span> }</span>
+                        </a>
+                    </li>
+                }
+            </ol>
         </div>
     </div>
-    <partial name="GetChart" />
-</section>
-
-
-  
-
+}
+<div class="row">
+    <div class="col-xl-3 col-sm-6">
+        <div class="card stat-card gradient-1"><div class="card-body">
+            <h3 class="card-title">Sales today</h3>
+            <h2>@MoneyHelper.Format(ViewBag.TodayRevenue, "USD")</h2><p>@ViewBag.TodayCount sale(s)</p>
+            <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
+        </div></div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="card stat-card gradient-2"><div class="card-body">
+            <h3 class="card-title">Profit this month</h3>
+            <h2 id="thisMonthProfit">-</h2><p>Sales minus cost</p>
+            <i class="fa-solid fa-money-bill-1" aria-hidden="true"></i>
+        </div></div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="card stat-card gradient-3"><div class="card-body">
+            <h3 class="card-title">Need to reorder</h3>
+            <h2>@reorder.Count</h2><p><a asp-controller="Inventory" asp-action="Reorder">See the list</a></p>
+            <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>
+        </div></div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+        <div class="card stat-card gradient-4"><div class="card-body">
+            <h3 class="card-title">Customers</h3>
+            <h2>@ViewBag.CustomerCount</h2><p><a asp-controller="Customer" asp-action="Index">Open customers</a></p>
+            <i class="fa-solid fa-users" aria-hidden="true"></i>
+        </div></div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-xl-8">
+        <div class="card"><div class="card-body">
+            <h4 class="card-title">Today's tips</h4>
+            @if (tips.Count == 0)
+            {
+                <p class="mb-0">Everything looks good. New tips come when you have more sales.</p>
+            }
+            else
+            {
+                <ul class="tips">
+                    @foreach (var tip in tips)
+                    {
+                        <li class="@tip.Level">
+                            <i class="@tip.Icon" aria-hidden="true"></i>
+                            <div>@tip.Text @if (tip.Url != null) { <a href="@Url.Content(tip.Url)">@tip.LinkText</a> }</div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div></div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card"><div class="card-body">
+            <h4 class="card-title">Expected sales</h4>
+            @if (forecast == null)
+            {
+                <p class="mb-0">The forecast starts after 7 days of sales.</p>
+            }
+            else
+            {
+                <div class="forecast"><span>Tomorrow</span><strong>@MoneyHelper.Format(forecast.Tomorrow, "USD")</strong></div>
+                <div class="forecast"><span>Next 7 days</span><strong>@MoneyHelper.Format(forecast.Next7Days, "USD")</strong></div>
+                <div class="forecast"><span>All of @DateTime.Today.ToString("MMMM")</span><strong>@MoneyHelper.Format(forecast.ThisMonth, "USD")</strong></div>
+                <small class="text-muted">A guess from your last 4 weeks. Real sales can be different.</small>
+            }
+        </div></div>
+    </div>
+</div>
+<partial name="GetChart" />

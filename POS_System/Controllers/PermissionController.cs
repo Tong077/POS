@@ -1,9 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using POS_System.Helpers;
+using Microsoft.AspNetCore.Mvc;
 using POS_System.Models;
 using POS_System.Service;
 
 namespace POS_System.Controllers
 {
+    [Authorize(Roles = "Admin")]
     public class PermissionController : Controller
     {
         private readonly IPermissionRepository _permision;
@@ -26,18 +29,17 @@ namespace POS_System.Controllers
         {
             if (!ModelState.IsValid)
             {
-                TempData["toastr-type"] = "error";
-                TempData["toastr-message"] = "Can not create permission successfully!";
-                return View(permission);
+                this.ToastError("Please check the form and try again.");
+                return View("Create", permission);
             }
             var result = await _permision.AddPermissionAsync(permission);
             if (result)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "Permission has been create successfully!";
+                this.ToastSuccess("The permission was added.");
                 return RedirectToAction("Index");
             }
 
+            this.ToastError("Please enter a name that is not used yet.");
             return View("Create", permission);
         }
         [HttpGet]
@@ -52,18 +54,17 @@ namespace POS_System.Controllers
         {
             if (!ModelState.IsValid)
             {
-                TempData["toastr-type"] = "error";
-                TempData["toastr-message"] = "Can not update permission ...!";
-                return View(permission);
+                this.ToastError("Please check the form and try again.");
+                return View("Edit", permission);
             }
             var result = await _permision.UpdatePermissionAsync(permission);
             if (result)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The permission has been update successfully!";
+                this.ToastSuccess("The permission was updated.");
                 return RedirectToAction("Index");
             }
 
+            this.ToastError("Please enter a name that is not used yet.");
             return View("Edit", permission);
         }
         [HttpGet]
@@ -71,22 +72,20 @@ namespace POS_System.Controllers
         {
             var permission = await _permision.GetPermissionByIdAsync(id);
 
-            return View("Edit", permission);
+            return View("Delete", permission);
         }
         [HttpPost]
         public async Task<IActionResult> Destoy(Permission permission)
         {
             if (!ModelState.IsValid)
             {
-                TempData["toastr-type"] = "error";
-                TempData["toastr-message"] = "Can not Delete permission ...!";
-                return View(permission);
+                this.ToastError("Please check the form and try again.");
+                return View("Delete", permission);
             }
             var result = await _permision.DeletePermissionAsync(permission);
             if (result)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The permission has been delete successfully!";
+                this.ToastSuccess("The permission was deleted.");
                 return RedirectToAction("Index");
             }
 

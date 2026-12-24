@@ -1,325 +1,119 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
+using POS_System.Helpers;
 using POS_System.Models;
 using POS_System.Models.DTO;
 using POS_System.Service;
 
 namespace POS_System.Controllers
 {
-  
+    // The rate is always typed as "riel for 1 USD", e.g. 4100
+    [Authorize(Policy = "View")]
     public class CurrencyController : Controller
     {
         private readonly ICurrencyRepository _currency;
         private readonly EntityConntext _context;
-        private readonly ILogger<CurrencyController> _logger;
-      
-        public CurrencyController(ICurrencyRepository currency, EntityConntext context, ILogger<CurrencyController> logger)
+
+        public CurrencyController(ICurrencyRepository currency, EntityConntext context)
         {
             _currency = currency;
             _context = context;
-            _logger = logger;
         }
-       
+
         public async Task<IActionResult> Index()
         {
-            var currencies = await _currency.GetAllCurrenciesAsync();
+            var currencies = (await _currency.GetAllCurrenciesAsync())
+                .Where(c => c.IsBaseRate)
+                .OrderByDescending(c => c.EffectiveDate)
+                .ToList();
             return View("Index", currencies);
         }
-       
+
         [HttpGet]
-        public async Task<IActionResult> Create()
+        [Authorize(Policy = "Create")]
+        public IActionResult Create()
         {
-            var model = new CurrencyDTO
-            {
-                EffectiveDate = DateTime.Now 
-            };
-            return View("Create", model);
+            return View("Create", new CurrencyDTO { FromCurrency = "USD", ToCurrency = "KHR", EffectiveDate = DateTime.Now });
         }
+
         [HttpPost]
-        [ValidateAntiForgeryToken]
+        [Authorize(Policy = "Create")]
         public async Task<IActionResult> Store(CurrencyDTO currencyDTO)
         {
-            if (!ModelState.IsValid)
-            {
-                return View("Create", currencyDTO);
-            }
+            CheckRate(currencyDTO.ExchangeRate);
+            if (!ModelState.IsValid) return View("Create", currencyDTO);
 
-            try
-            {
-              
-                currencyDTO.FromCurrency = currencyDTO.FromCurrency.ToUpper();
-                currencyDTO.ToCurrency = currencyDTO.ToCurrency.ToUpper();
+            var now = DateTime.Now;
+            _context.currencies.Add(NewRow("USD", "KHR", currencyDTO.ExchangeRate, currencyDTO.EffectiveDate, true, now));
+            _context.currencies.Add(NewRow("KHR", "USD", Math.Round(1m / currencyDTO.ExchangeRate, 6), currencyDTO.EffectiveDate, false, now));
+            await _context.SaveChangesAsync();
 
-                
-                if (currencyDTO.FromCurrency == currencyDTO.ToCurrency)
-                {
-                    ModelState.AddModelError("", "From Currency and To Currency cannot be the same.");
-                    return View("Create", currencyDTO);
-                }
-
-                
-                if (currencyDTO.ExchangeRate <= 0)
-                {
-                    ModelState.AddModelError("ExchangeRate", "Exchange rate must be greater than 0.");
-                    return View("Create", currencyDTO);
-                }
-
-              
-                var effectiveDate = currencyDTO.EffectiveDate; 
-                var now = DateTime.Now; 
-
-               
-                if (effectiveDate < now.AddYears(-1)) 
-                {
-                    ModelState.AddModelError("EffectiveDateString", "Effective date cannot be more than 1 year in the past.");
-                    return View("Create", currencyDTO);
-                }
-
-                
-                string warningMessage = null;
-                var tolerance = TimeSpan.FromMinutes(1);
-                if (effectiveDate > now.Add(tolerance))
-                {
-                    warningMessage = $"The exchange rate for {currencyDTO.FromCurrency} to {currencyDTO.ToCurrency} will take effect on {effectiveDate:yyyy-MM-dd HH:mm:ss} (local time). It will not be applied until then.";
-                }
-
-              
-                using var transaction = await _context.Database.BeginTransactionAsync();
-
-               
-                var previousCurrencies = await _context.currencies
-                    .Where(c => (c.FromCurrency == currencyDTO.FromCurrency && c.ToCurrency == currencyDTO.ToCurrency) ||
-                                (c.FromCurrency == currencyDTO.ToCurrency && c.ToCurrency == currencyDTO.FromCurrency))
-                    .Where(c => c.EffectiveDate < effectiveDate && (c.EndDate == null || c.EndDate > effectiveDate))
-                    .OrderByDescending(c => c.EffectiveDate)
-                    .ToListAsync();
-
-                var previousDirect = previousCurrencies
-                    .FirstOrDefault(c => c.FromCurrency == currencyDTO.FromCurrency && c.ToCurrency == currencyDTO.ToCurrency);
-                var previousInverse = previousCurrencies
-                    .FirstOrDefault(c => c.FromCurrency == currencyDTO.ToCurrency && c.ToCurrency == currencyDTO.FromCurrency);
-
-                var nowUtc = DateTime.UtcNow;
-                if (previousDirect != null)
-                {
-                    previousDirect.EndDate = effectiveDate;
-                    previousDirect.UpdatedAt = nowUtc;
-                }
-                if (previousInverse != null)
-                {
-                    previousInverse.EndDate = effectiveDate;
-                    previousInverse.UpdatedAt = nowUtc;
-                }
-
-              
-                var currencies = await _context.currencies
-                    .Where(c => (c.FromCurrency == currencyDTO.FromCurrency && c.ToCurrency == currencyDTO.ToCurrency) ||
-                                (c.FromCurrency == currencyDTO.ToCurrency && c.ToCurrency == currencyDTO.FromCurrency))
-                    .Where(c => c.EffectiveDate == effectiveDate)
-                    .ToListAsync();
-
-                var existingCurrency = currencies
-                    .FirstOrDefault(c => c.FromCurrency == currencyDTO.FromCurrency && c.ToCurrency == currencyDTO.ToCurrency);
-                var inverseCurrency = currencies
-                    .FirstOrDefault(c => c.FromCurrency == currencyDTO.ToCurrency && c.ToCurrency == currencyDTO.FromCurrency);
-
-                decimal baseExchangeRate = currencyDTO.ExchangeRate;
-                decimal inverseExchangeRate = 1m;
-
-                if (existingCurrency != null)
-                {
-                    existingCurrency.ExchangeRate = baseExchangeRate;
-                    existingCurrency.IsBaseRate = true;
-                    existingCurrency.EndDate = null;
-                    existingCurrency.UpdatedAt = nowUtc;
-                    if (inverseCurrency != null)
-                    {
-                        inverseCurrency.ExchangeRate = inverseExchangeRate;
-                        inverseCurrency.IsBaseRate = false;
-                        inverseCurrency.EndDate = null;
-                        inverseCurrency.UpdatedAt = nowUtc;
-                    }
-                    else
-                    {
-                        var newInverseCurrency = new Currency
-                        {
-                            FromCurrency = currencyDTO.ToCurrency,
-                            ToCurrency = currencyDTO.FromCurrency,
-                            ExchangeRate = inverseExchangeRate,
-                            IsBaseRate = false,
-                            EffectiveDate = effectiveDate,
-                            EndDate = null,
-                            CreatedAt = nowUtc,
-                            UpdatedAt = nowUtc
-                        };
-                        await _currency.AddCurrencyAsync(newInverseCurrency);
-                    }
-                }
-                else
-                {
-                    var currency = new Currency
-                    {
-                        FromCurrency = currencyDTO.FromCurrency,
-                        ToCurrency = currencyDTO.ToCurrency,
-                        ExchangeRate = baseExchangeRate,
-                        IsBaseRate = true,
-                        EffectiveDate = effectiveDate,
-                        EndDate = null,
-                        CreatedAt = nowUtc,
-                        UpdatedAt = nowUtc
-                    };
-                    await _currency.AddCurrencyAsync(currency);
-
-                    if (inverseCurrency == null)
-                    {
-                        var newInverseCurrency = new Currency
-                        {
-                            FromCurrency = currencyDTO.ToCurrency,
-                            ToCurrency = currencyDTO.FromCurrency,
-                            ExchangeRate = inverseExchangeRate,
-                            IsBaseRate = false,
-                            EffectiveDate = effectiveDate,
-                            EndDate = null,
-                            CreatedAt = nowUtc,
-                            UpdatedAt = nowUtc
-                        };
-                        await _currency.AddCurrencyAsync(newInverseCurrency);
-                    }
-                    else
-                    {
-                        inverseCurrency.ExchangeRate = inverseExchangeRate;
-                        inverseCurrency.IsBaseRate = false;
-                        inverseCurrency.EndDate = null;
-                        inverseCurrency.UpdatedAt = nowUtc;
-                    }
-                }
-
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
-
-                string successMessage = $"Currency exchange rate for {currencyDTO.FromCurrency} to {currencyDTO.ToCurrency} created/updated successfully! Effective: {effectiveDate:yyyy-MM-dd HH:mm:ss} (local time).";
-                if (warningMessage != null)
-                {
-                    successMessage += " " + warningMessage;
-                }
-                TempData["SuccessMessage"] = successMessage;
-
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Record Has Been Create successful...!";
-                return RedirectToAction("Index");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to create/update currency exchange rate for {FromCurrency} to {ToCurrency} effective on {EffectiveDate}",
-                    currencyDTO.FromCurrency, currencyDTO.ToCurrency, currencyDTO.EffectiveDate);
-                ModelState.AddModelError("", $"An error occurred: {ex.Message}");
-                return View("Create", currencyDTO);
-            }
+            if (currencyDTO.EffectiveDate > now.AddMinutes(1))
+                this.ToastSuccess($"Saved. The new rate starts on {currencyDTO.EffectiveDate:dd MMM yyyy HH:mm}.");
+            else
+                this.ToastSuccess($"Saved. Now $1 = {currencyDTO.ExchangeRate:N0} riel.");
+            return RedirectToAction("Index");
         }
-       
+
         [HttpGet]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Edit(int CurrencyId)
         {
             var currency = await _currency.GetById(CurrencyId);
-            if (currency == null)
-            {
-                return NotFound();
-            }
+            if (currency == null) return NotFound();
             return View("Edit", currency);
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Update(int CurrencyId, string fromCurrency, string toCurrency, decimal exchangeRate, DateTime effectiveDate)
+        [Authorize(Policy = "Update")]
+        public async Task<IActionResult> Update(int CurrencyId, decimal exchangeRate, DateTime effectiveDate)
         {
-            // Validation
-            if (string.IsNullOrWhiteSpace(fromCurrency) || string.IsNullOrWhiteSpace(toCurrency))
+            var currency = await _currency.GetById(CurrencyId);
+            if (currency == null) return NotFound();
+
+            CheckRate(exchangeRate);
+            if (!ModelState.IsValid) return View("Edit", currency);
+
+            // The opposite row (KHR -> USD) must always match
+            var opposite = await _context.currencies.FirstOrDefaultAsync(c => !c.IsBaseRate && c.CurrencyId != CurrencyId
+                && c.EffectiveDate == currency.EffectiveDate);
+            if (opposite != null)
             {
-                ModelState.AddModelError("", "From Currency and To Currency are required.");
+                opposite.FromCurrency = "KHR";
+                opposite.ToCurrency = "USD";
+                opposite.ExchangeRate = Math.Round(1m / exchangeRate, 6);
+                opposite.EffectiveDate = effectiveDate;
+                opposite.UpdatedAt = DateTime.Now;
             }
-            if (fromCurrency == toCurrency)
-            {
-                ModelState.AddModelError("", "From Currency and To Currency must be different.");
-            }
-            if (exchangeRate <= 0)
-            {
-                ModelState.AddModelError("ExchangeRate", "Exchange rate must be greater than zero.");
-            }
-            if (effectiveDate < DateTime.UtcNow.Date)
-            {
-                ModelState.AddModelError("EffectiveDate", "Effective date cannot be in the past.");
-            }
+            currency.FromCurrency = "USD";
+            currency.ToCurrency = "KHR";
+            currency.ExchangeRate = exchangeRate;
+            currency.EffectiveDate = effectiveDate;
+            currency.IsBaseRate = true;
+            currency.UpdatedAt = DateTime.Now;
+            await _context.SaveChangesAsync();
 
-            if (!ModelState.IsValid)
-            {
-                var currencyForView = new Currency
-                {
-                    CurrencyId = CurrencyId,
-                    FromCurrency = fromCurrency,
-                    ToCurrency = toCurrency,
-                    ExchangeRate = exchangeRate,
-                    EffectiveDate = effectiveDate
-                };
-                return View("Edit", currencyForView);
-            }
-
-            try
-            {
-                // Fetch the existing currency (already tracked by EF Core)
-                var existingCurrency = await _currency.GetById(CurrencyId);
-                if (existingCurrency == null)
-                {
-                    return NotFound();
-                }
-
-              
-                existingCurrency.FromCurrency = fromCurrency;
-                existingCurrency.ToCurrency = toCurrency;
-                existingCurrency.ExchangeRate = exchangeRate;
-                existingCurrency.EffectiveDate = effectiveDate;
-
-               
-                await _currency.UpdateCurrencyAsync(existingCurrency);
-
-                // Check if the inverse currency pair already exists
-                var inverseExists = await _context.currencies
-                    .AnyAsync(c => c.FromCurrency == toCurrency && c.ToCurrency == fromCurrency && c.EffectiveDate == effectiveDate);
-
-                if (!inverseExists)
-                {
-                    // Create a new record for the inverse currency pair
-                    var inverseCurrency = new Currency
-                    {
-                        FromCurrency = toCurrency, 
-                        ToCurrency = fromCurrency,
-                        ExchangeRate = 1M / exchangeRate, 
-                        EffectiveDate = effectiveDate
-                    };
-
-                    await _currency.AddCurrencyAsync(inverseCurrency);
-                }
-
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Record Has Been Update successfully...!";
-                return RedirectToAction("Index");
-            }
-            catch (Exception ex)
-            {
-                TempData["toastr-type"] = "waerning";
-                TempData["toastr-message"] = "The Record Has Been Update successful...!";
-                var currencyForView = new Currency
-                {
-                    CurrencyId = CurrencyId,
-                    FromCurrency = fromCurrency,
-                    ToCurrency = toCurrency,
-                    ExchangeRate = exchangeRate,
-                    EffectiveDate = effectiveDate
-                };
-                return View("Edit", currencyForView);
-            }
+            this.ToastSuccess($"The rate was updated: $1 = {exchangeRate:N0} riel.");
+            return RedirectToAction("Index");
         }
+
+        private void CheckRate(decimal rate)
+        {
+            if (rate < 1000 || rate > 20000)
+                ModelState.AddModelError("ExchangeRate", "Please type how many riel for 1 USD, for example 4100.");
+        }
+
+        private static Currency NewRow(string from, string to, decimal rate, DateTime effectiveDate, bool isBase, DateTime now) => new()
+        {
+            FromCurrency = from,
+            ToCurrency = to,
+            ExchangeRate = rate,
+            EffectiveDate = effectiveDate,
+            IsBaseRate = isBase,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
     }
-    
 }

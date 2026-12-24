@@ -1,284 +1,386 @@
-﻿using Dapper;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Data.SqlClient;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
+using POS_System.Helpers;
 using POS_System.Models;
-using System.Security.Claims;
+using POS_System.Models.DTO;
 
 namespace POS_System.Service
 {
     public class PosService : IPosRepository
     {
+        private static readonly string[] PaymentMethods = { "Cash", "KHQR", "Card" };
+
         private readonly EntityConntext _context;
-        private readonly DapperConnection _dapper;
-        private readonly IInventoryRepository _invenotry;
+        private readonly IInventoryRepository _inventory;
+        private readonly ICurrencyRepository _currency;
+        private readonly ICashShiftRepository _shift;
         private readonly IHttpContextAccessor _httpContextAccessor;
-        public PosService(EntityConntext context, DapperConnection dapper, IInventoryRepository inventory, IHttpContextAccessor httpContextAccessor)
+        private readonly ILogger<PosService> _logger;
+        private readonly PosSettings _settings;
+        private readonly ITelegramRepository _telegram;
+
+        public PosService(EntityConntext context, IInventoryRepository inventory, ICurrencyRepository currency, ICashShiftRepository shift,
+            IHttpContextAccessor httpContextAccessor, ILogger<PosService> logger, ISettingRepository settings, ITelegramRepository telegram)
         {
             _context = context;
-            _dapper = dapper;
-            _invenotry = inventory;
+            _inventory = inventory;
+            _currency = currency;
+            _shift = shift;
             _httpContextAccessor = httpContextAccessor;
+            _logger = logger;
+            _settings = settings.Get();
+            _telegram = telegram;
         }
 
+        private string? CurrentUserId => _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-
-        public async Task<Sale?> GetSaleWithDetailsAsync(int id)
-        {
-            return await _context.sales
-               .Include(s => s.SaleDetails!)
-                   .ThenInclude(sd => sd.Product)
-               .Include(s => s.Customer)
-               .FirstOrDefaultAsync(s => s.SaleID == id);
-        }
-
-
-        public async Task<IEnumerable<Sale>> GetAllSalesAsync()
-        {
-            return await _context.sales
-             .Include(s => s.Customer)
-             .Include(s => s.SaleDetails)
-             .ThenInclude(sd => sd.Product)
-             .ToListAsync();
-        }
-
-        public async Task<Sale?> GetSaleByIdAsync(int saleId)
-        {
-            return await _context.sales
-             .Include(s => s.SaleDetails)
-             .ThenInclude(sd => sd.Product)
-             .FirstOrDefaultAsync(s => s.SaleID == saleId);
-        }
-
-        //public async Task<(bool Success, string ErrorMessage)> CreateSaleAsync(Sale sale, List<SaleDetail> saleDetails)
-        //{
-        //    using var transaction = await _context.Database.BeginTransactionAsync();
-        //    try
-        //    {
-
-        //        var userId = _httpContextAccessor.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier).Value;
-
-        //        sale.UserId = userId;
-        //        sale.TotalAmount = saleDetails?.Sum(d => d.TotalAmount) ?? 0;
-
-        //        // Add Sale
-        //        await _context.sales.AddAsync(sale);
-        //        await _context.SaveChangesAsync();
-
-        //        // Assign SaleID and add SaleDetails (if any)
-        //        if (saleDetails != null && saleDetails.Any())
-        //        {
-        //            foreach (var detail in saleDetails)
-        //            {
-        //                detail.SaleID = sale.SaleID; 
-        //            }
-        //            await _context.saleDetails.AddRangeAsync(saleDetails);
-
-        //            // Update Stock using DecreaseStock from inventory service
-        //            foreach (var detail in saleDetails)
-        //            {
-        //                if (detail?.ProductID.HasValue == true && detail?.Quantity.HasValue == true)
-        //                {
-        //                    bool stockDecreased = await _invenotry.DecreaseStock(
-        //                        detail.ProductID.Value,
-        //                        detail.Quantity.Value
-        //                    );
-
-        //                    if (!stockDecreased)
-        //                    {
-        //                        throw new Exception($"Failed to decrease stock for ProductID: {detail.ProductID}");
-        //                    }
-        //                }
-        //            }
-        //        }
-
-        //        await _context.SaveChangesAsync();
-        //        await transaction.CommitAsync();
-        //        return (true, null);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        await transaction.RollbackAsync();
-        //        return (false, $"Failed to create sale: {ex.Message}");
-        //    }
-        //}
-
-        public async Task<(bool Success, string ErrorMessage)> CreateSaleAsync(Sale sale, List<SaleDetail> saleDetails)
+        public async Task<(bool Success, string? ErrorMessage, int SaleId)> CreateSaleAsync(SaleDTO dto)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                var userId = _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(userId))
-                {
-                    throw new UnauthorizedAccessException("User is not authenticated.");
-                }
-
-                sale.UserId = userId;
-                sale.TotalAmount = saleDetails?.Sum(d => d.TotalAmount) ?? 0;
-
-                await _context.sales.AddAsync(sale);
+                var (sale, products) = await BuildSaleAsync(dto);
+                sale.CashShiftId = (await _shift.GetOpenShiftAsync(sale.UserId!))?.CashShiftId;
+                _context.sales.Add(sale);
                 await _context.SaveChangesAsync();
 
-                if (saleDetails != null && saleDetails.Any())
+                var lowStock = new List<string>();
+                foreach (var item in sale.SaleDetails!)
                 {
-                    foreach (var detail in saleDetails)
-                    {
-                        detail.SaleID = sale.SaleID;
-                    }
-                    await _context.saleDetails.AddRangeAsync(saleDetails);
+                    var id = item.ProductID!.Value;
+                    var name = products[id].ProductName;
+                    if (!await _inventory.DecreaseStock(id, item.Quantity!.Value, $"Sale #{sale.SaleID}"))
+                        throw new InvalidOperationException($"Not enough stock for {name}. Only {await _inventory.GetStockQuantity(id):0.##} left.");
 
-                    foreach (var detail in saleDetails)
-                    {
-                        if (detail?.ProductID.HasValue == true && detail?.Quantity.HasValue == true)
-                        {
-                            bool stockDecreased = await _invenotry.DecreaseStock(
-                                detail.ProductID.Value,
-                                detail.Quantity.Value
-                            );
+                    // Tell the owner once, when the stock goes under the limit
+                    var left = await _inventory.GetStockQuantity(id);
+                    if (left <= _settings.LowStockLevel && left + item.Quantity > _settings.LowStockLevel) lowStock.Add($"• {name}: {left:0.##} left");
+                }
 
-                            if (!stockDecreased)
-                            {
-                                throw new Exception($"Failed to decrease stock for ProductID: {detail.ProductID}");
-                            }
-                        }
-                    }
+                if (sale.PointsUsed > 0 || sale.PointsEarned > 0)
+                {
+                    // Check and change in one SQL command, so the same points cannot be used 2 times
+                    int used = sale.PointsUsed, change = sale.PointsEarned - used;
+                    var changed = await _context.customers
+                        .Where(c => c.CustomerId == sale.CustomerID && (used == 0 || c.Points >= used))
+                        .ExecuteUpdateAsync(c => c.SetProperty(x => x.Points, x => x.Points + change));
+                    if (changed == 0) throw new InvalidOperationException("The customer does not have enough points.");
                 }
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+
+                if (lowStock.Count > 0) _telegram.Send(_settings, $"⚠️ {_settings.ShopName}: low stock\n{string.Join("\n", lowStock)}");
+                return (true, null, sale.SaleID);
+            }
+            catch (InvalidOperationException ex)
+            {
+                await transaction.RollbackAsync();
+                return (false, ex.Message, 0);
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                _logger.LogError(ex, "Failed to create sale");
+                return (false, "The sale was not saved. Please try again.", 0);
+            }
+        }
+
+        // Used before the KHQR code is shown, so the customer does not pay for a sale that cannot be saved
+        public async Task<(bool Success, string? ErrorMessage, decimal Total)> CheckSaleAsync(SaleDTO dto)
+        {
+            try
+            {
+                var (sale, products) = await BuildSaleAsync(dto);
+                foreach (var item in sale.SaleDetails!)
+                {
+                    var product = products[item.ProductID!.Value];
+                    var stock = product.Inventory?.StockQuantity ?? 0;
+                    if (stock < item.Quantity) return (false, $"Not enough stock for {product.ProductName}. Only {stock:0.##} left.", 0);
+                }
+                return (true, null, sale.TotalAmount ?? 0);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return (false, ex.Message, 0);
+            }
+        }
+
+        // Checks the cart and calculates all money on the server. Nothing is saved here.
+        private async Task<(Sale Sale, Dictionary<int, Product> Products)> BuildSaleAsync(SaleDTO dto)
+        {
+            static void Check(bool ok, string message) { if (!ok) throw new InvalidOperationException(message); }
+
+            var userId = CurrentUserId;
+            Check(userId != null, "Please log in again.");
+            Check(MoneyHelper.IsValidCurrency(dto.Currency), "Please select USD or KHR.");
+            Check(PaymentMethods.Contains(dto.PaymentMethod), "Please select a payment method.");
+            Check(dto.DiscountPercent is >= 0 and <= 100, "Discount must be between 0 and 100%.");
+            Check(dto.PaidUSD >= 0 && dto.PaidKHR >= 0, "Paid amount cannot be negative.");
+            Check(dto.UsePoints >= 0, "Points cannot be negative.");
+            Check(dto.SaleDetails.Count > 0, "The cart is empty.");
+            Check(dto.SaleDetails.All(d => d.Quantity is > 0 and <= 100000), "Quantity is not valid.");
+
+            var currency = dto.Currency!;
+            var rate = await _currency.GetKhrPerUsdAsync(DateTime.Now);
+
+            Customer? customer = null;
+            if (dto.CustomerID is > 0)
+            {
+                customer = await _context.customers.AsNoTracking().FirstOrDefaultAsync(c => c.CustomerId == dto.CustomerID);
+                Check(customer != null, "Customer not found.");
+            }
+
+            // Same order every time, so two sales at the same moment do not block each other
+            var items = dto.SaleDetails.GroupBy(d => d.ProductID)
+                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+                .OrderBy(x => x.ProductId).ToList();
+            var ids = items.Select(i => i.ProductId).ToList();
+            var products = await _context.products.AsNoTracking().Include(p => p.Inventory)
+                .Where(p => ids.Contains(p.ProductId) && p.IsActive)
+                .ToDictionaryAsync(p => p.ProductId);
+
+            var details = new List<SaleDetail>();
+            foreach (var item in items)
+            {
+                if (!products.TryGetValue(item.ProductId, out var product) || product.Price == null)
+                    throw new InvalidOperationException("A product in the cart is no longer for sale.");
+
+                var price = MoneyHelper.Convert(product.Price.Value, product.Currency, currency, rate);
+                var cost = MoneyHelper.Convert(product.Inventory?.CostPrice ?? 0, product.Inventory?.Currency ?? currency, currency, rate);
+                details.Add(new SaleDetail
+                {
+                    ProductID = product.ProductId,
+                    Quantity = item.Quantity,
+                    Price = Math.Round(price, 4),
+                    CostPrice = Math.Round(cost, 4),
+                    TotalAmount = MoneyHelper.Round(price * item.Quantity, currency)
+                });
+            }
+
+            var subTotal = details.Sum(d => d.TotalAmount ?? 0);
+            var discount = MoneyHelper.Round(subTotal * dto.DiscountPercent / 100, currency);
+
+            decimal pointsDiscount = 0;
+            if (dto.UsePoints > 0)
+            {
+                Check(_settings.PointsOn, "Customer points are turned off.");
+                Check(customer != null, "Please select a customer to use points.");
+                Check(customer!.Points >= dto.UsePoints, "The customer does not have enough points.");
+                pointsDiscount = MoneyHelper.Round(MoneyHelper.Convert(dto.UsePoints * _settings.PointValueUsd, "USD", currency, rate), currency);
+                Check(pointsDiscount <= subTotal - discount, "The points are worth more than this sale.");
+            }
+
+            var net = subTotal - discount - pointsDiscount;
+            var tax = MoneyHelper.Round(net * _settings.TaxPercent / 100, currency);
+            var total = net + tax;
+
+            // If a price changed after the screen was opened, the cashier must see the new price first
+            if (Math.Abs(total - dto.ExpectedTotal) > (currency == "KHR" ? 2m : 0.02m))
+                throw new InvalidOperationException($"Prices were updated. The new total is {MoneyHelper.Format(total, currency)}. Please refresh the page.");
+
+            decimal paidUsd = dto.PaidUSD, paidKhr = dto.PaidKHR, change = 0;
+            if (dto.PaymentMethod == "Cash")
+            {
+                var paid = MoneyHelper.Convert(paidUsd, "USD", currency, rate) + MoneyHelper.Convert(paidKhr, "KHR", currency, rate);
+                change = MoneyHelper.Round(paid - total, currency);
+                Check(change >= 0, $"Not enough money. Still need {MoneyHelper.Format(-change, currency)}.");
+            }
+            else
+            {
+                paidUsd = currency == "USD" ? total : 0;
+                paidKhr = currency == "KHR" ? total : 0;
+            }
+
+            var earned = customer == null || !_settings.PointsOn ? 0
+                : (int)Math.Min(1_000_000, Math.Floor(MoneyHelper.Convert(net, currency, "USD", rate) * _settings.PointsPerUsd));
+
+            return (new Sale
+            {
+                SaleDate = DateTime.Now,
+                CustomerID = customer?.CustomerId, // no customer = walk-in
+                UserId = userId,
+                Currency = currency,
+                SubTotal = subTotal,
+                DiscountPercent = dto.DiscountPercent,
+                DiscountAmount = discount,
+                PointsUsed = dto.UsePoints,
+                PointsDiscount = pointsDiscount,
+                PointsEarned = earned,
+                TaxAmount = tax,
+                TotalAmount = total,
+                ExchangeRate = rate,
+                PaymentMethod = dto.PaymentMethod!,
+                PaidUSD = paidUsd,
+                PaidKHR = paidKhr,
+                ChangeAmount = change,
+                SaleDetails = details
+            }, products);
+        }
+
+        public async Task<(bool Success, string? ErrorMessage)> RefundSaleAsync(int saleId, string? reason)
+        {
+            reason = reason?.Trim();
+            if (string.IsNullOrEmpty(reason)) return (false, "Please write the refund reason.");
+            if (reason.Length > 200) return (false, "The reason is too long.");
+
+            var userId = CurrentUserId;
+            var shiftId = userId == null ? null : (await _shift.GetOpenShiftAsync(userId))?.CashShiftId;
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                // Only the first click can change Completed -> Refunded
+                var changed = await _context.sales
+                    .Where(s => s.SaleID == saleId && s.Status == SaleStatus.Completed)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.Status, SaleStatus.Refunded)
+                        .SetProperty(x => x.RefundedAt, DateTime.Now)
+                        .SetProperty(x => x.RefundedByUserId, userId)
+                        .SetProperty(x => x.RefundReason, reason)
+                        .SetProperty(x => x.RefundShiftId, shiftId));
+                if (changed == 0) return (false, "This sale was not found or is already refunded.");
+
+                var details = await _context.saleDetails.AsNoTracking()
+                    .Where(d => d.SaleID == saleId && d.ProductID != null).OrderBy(d => d.ProductID).ToListAsync();
+                foreach (var d in details)
+                    await _inventory.RestoreStock(d.ProductID!.Value, d.Quantity ?? 0, $"Refund sale #{saleId}");
+
+                // Give back the used points and take back the earned points
+                var sale = await _context.sales.AsNoTracking().FirstAsync(x => x.SaleID == saleId);
+                var points = sale.PointsUsed - sale.PointsEarned;
+                if (points != 0)
+                    await _context.customers.Where(c => c.CustomerId == sale.CustomerID)
+                        .ExecuteUpdateAsync(c => c.SetProperty(x => x.Points, x => x.Points + points));
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                _telegram.Send(_settings, $"↩️ {_settings.ShopName}: sale #{saleId} was refunded ({MoneyHelper.Format(sale.TotalAmount, sale.Currency)}). Reason: {reason}");
                 return (true, null);
             }
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                return (false, $"Failed to create sale: {ex.Message}");
+                _logger.LogError(ex, "Failed to refund sale {SaleId}", saleId);
+                return (false, "The refund was not saved. Please try again.");
             }
         }
 
-        public async Task<IEnumerable<SaleDetail>> GetAll()
+        public async Task<Sale?> GetSaleWithDetailsAsync(int id)
         {
-            var sql = @"
-                            SELECT 
-                              
-                                sd.SaleDetailID,
-                                sd.Quantity,
-                                sd.TotalAmount,
-                                sd.Price,
-
-                               
-                                s.SaleID,
-                                s.SaleDate,
-                                s.CustomerID,
-                                s.UserId,
-                                s.Currency,
-
-                               
-                                c.CustomerID,
-                                c.CustomerName,
-
-                               
-                                p.ProductID,
-                                p.ProductName, 
-                                p.Image,
-
-                             
-                                u.Id AS UserId,
-                                u.DisplayUsername
-
-                            FROM saleDetails sd
-                            LEFT JOIN sales s ON sd.SaleID = s.SaleID
-                            LEFT JOIN customers c ON s.CustomerID = c.CustomerID
-                            LEFT JOIN products p ON sd.ProductID = p.ProductID
-                            LEFT JOIN AspNetUsers u ON s.UserId = u.Id";
-
-
-            var saleDetails = await _dapper.Connection.QueryAsync<SaleDetail, Sale, Customer, Product, ApplicationUser, SaleDetail>(
-                 sql,
-                 (saleDetail, sale, customer, product, user) =>
-                 {
-                     saleDetail.Sale = sale;
-                     if (sale != null)
-                     {
-                         sale.Customer = customer;
-                         sale.ApplicationUser = user;
-                     }
-                     saleDetail.Product = product;
-                     return saleDetail;
-                 },
-                 splitOn: "SaleID,CustomerID,ProductID,UserId"
-             );
-
-
-            return saleDetails;
+            return await _context.sales.AsNoTracking()
+               .Include(s => s.SaleDetails!)
+                   .ThenInclude(sd => sd.Product)
+               .Include(s => s.Customer)
+               .Include(s => s.ApplicationUser)
+               .FirstOrDefaultAsync(s => s.SaleID == id);
         }
 
-        public async Task<int> GetTotalProductsSold(int month, int year)
+        public async Task<(List<Sale> Sales, int Total)> GetSalesPageAsync(int page, int pageSize)
         {
-            var totalProducts = (from sale in _context.sales
-                                 join saleDetail in _context.saleDetails
-                                 on sale.SaleID equals saleDetail.SaleID
-                                 where sale.SaleDate.Month == month && sale.SaleDate.Year == year
-                                 select saleDetail.Quantity ?? 0).Sum();
-
-            return (int)totalProducts;
+            var total = await _context.sales.CountAsync();
+            var sales = await _context.sales.AsNoTracking()
+                .Include(s => s.Customer)
+                .Include(s => s.ApplicationUser)
+                .Include(s => s.SaleDetails!)
+                    .ThenInclude(d => d.Product)
+                .OrderByDescending(s => s.SaleID)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+            return (sales, total);
         }
 
-        public async Task<decimal> GetProfit(int month, int year, string currency)
-        {
-            var totalAmount = await _context.saleDetails
-                .Where(sd => sd.Sale != null &&
-                             sd.Sale.SaleDate.Month == month &&
-                             sd.Sale.SaleDate.Year == year &&
-                             sd.Sale.Currency == currency)
-                .SumAsync(sd => sd.TotalAmount ?? 0);
+        private static decimal ToUsd(decimal amount, string? currency, decimal rate) =>
+            currency == "KHR" ? (rate > 0 ? amount / rate : 0) : amount;
 
-            return totalAmount;
+        public async Task<(int Count, decimal RevenueInUsd)> GetTodayAsync()
+        {
+            var today = DateTime.Today;
+            var tomorrow = today.AddDays(1);
+            var sales = await _context.sales
+                .Where(s => s.Status == SaleStatus.Completed && s.SaleDate >= today && s.SaleDate < tomorrow)
+                .Select(s => new { Net = (s.TotalAmount ?? 0) - s.TaxAmount, s.Currency, s.ExchangeRate })
+                .ToListAsync();
+            return (sales.Count, sales.Sum(s => ToUsd(s.Net, s.Currency, s.ExchangeRate)));
         }
 
-        public async Task<List<ProductSales>> GetProductSalesData(int month, int year)
+        // Sales = money received without tax. Profit = sales - cost of the items. Refunded sales are not counted.
+        public async Task<DashboardDTO> GetDashboardAsync(int month, int year)
         {
-            var productSales = await (from sale in _context.sales
-                                      join saleDetail in _context.saleDetails
-                                      on sale.SaleID equals saleDetail.SaleID
-                                      join product in _context.products
-                                      on saleDetail.ProductID equals product.ProductId
-                                      where sale.SaleDate.Month == month && sale.SaleDate.Year == year
-                                      group new { saleDetail, product } by product.ProductName into g
-                                      select new ProductSales
-                                      {
-                                          ProductName = g.Key,
-                                          Quantity = g.Sum(x => x.saleDetail.Quantity ?? 0)
-                                      })
-                                     .OrderBy(s => s.ProductName)
-                                     .ToListAsync();
-            return productSales;
-        }
-        public async Task<List<DailySales>> GetDailySalesData(int month, int year)
-        {
-            var dailySales = await (from sale in _context.sales
-                                    join saleDetail in _context.saleDetails
-                                    on sale.SaleID equals saleDetail.SaleID
-                                    where sale.SaleDate.Month == month && sale.SaleDate.Year == year
-                                    group saleDetail by sale.SaleDate.Day into g
-                                    select new DailySales
-                                    {
-                                        Date = new DateTime(year, month, g.Key),
-                                        Quantity = g.Sum(sd => sd.Quantity ?? 0)
-                                    })
-                                    .OrderBy(s => s.Date)
-                                    .ToListAsync();
+            var start = new DateTime(year, month, 1);
+            var end = start.AddMonths(1);
 
-            // Ensure all days in the month are represented (fill gaps with 0)
-            var daysInMonth = DateTime.DaysInMonth(year, month);
-            var allDays = Enumerable.Range(1, daysInMonth).Select(day => new DailySales
+            var sales = await _context.sales
+                .Where(s => s.Status == SaleStatus.Completed && s.SaleDate >= start && s.SaleDate < end)
+                .Select(s => new
+                {
+                    s.SaleDate, s.Currency, s.ExchangeRate, s.DiscountPercent, s.SubTotal,
+                    Net = (s.TotalAmount ?? 0) - s.TaxAmount,
+                    Lines = s.SaleDetails!.Select(d => new
+                    {
+                        d.ProductID,
+                        Name = d.Product != null ? d.Product.ProductName : "Unknown product",
+                        Quantity = d.Quantity ?? 0,
+                        Total = d.TotalAmount ?? 0,
+                        Cost = (d.CostPrice ?? 0) * (d.Quantity ?? 0)
+                    }).ToList()
+                })
+                .AsSplitQuery()
+                .ToListAsync();
+
+            var result = new DashboardDTO
             {
-                Date = new DateTime(year, month, day),
-                Quantity = dailySales.FirstOrDefault(s => s.Date.Day == day)?.Quantity ?? 0
-            }).OrderBy(s => s.Date).ToList();
+                SaleCount = sales.Count,
+                ProductsSold = sales.Sum(s => s.Lines.Sum(l => l.Quantity)),
+                DailySales = Enumerable.Repeat(0m, DateTime.DaysInMonth(year, month)).ToList(),
+                HourlySales = Enumerable.Repeat(0, 24).ToList()
+            };
 
-            return allDays;
+            foreach (var s in sales)
+            {
+                var profit = s.Net - s.Lines.Sum(l => l.Cost);
+                if (s.Currency == "KHR") { result.RevenueKHR += s.Net; result.ProfitKHR += profit; }
+                else { result.RevenueUSD += s.Net; result.ProfitUSD += profit; }
+
+                var netUsd = ToUsd(s.Net, s.Currency, s.ExchangeRate);
+                result.TotalRevenueInUsd += netUsd;
+                result.TotalProfitInUsd += ToUsd(profit, s.Currency, s.ExchangeRate);
+                result.DailySales[s.SaleDate.Day - 1] += netUsd;
+                result.HourlySales[s.SaleDate.Hour]++;
+            }
+            result.DailySales = result.DailySales.Select(x => Math.Round(x, 2)).ToList();
+
+            result.TopProducts = sales
+                .SelectMany(s => s.Lines.Select(l => new
+                {
+                    l.ProductID, l.Name, l.Quantity,
+                    // Discount and points are shared by all items (old sales have no SubTotal)
+                    Revenue = ToUsd(l.Total * (s.SubTotal > 0 ? s.Net / s.SubTotal : 1 - s.DiscountPercent / 100), s.Currency, s.ExchangeRate),
+                    Cost = ToUsd(l.Cost, s.Currency, s.ExchangeRate)
+                }))
+                .GroupBy(l => new { l.ProductID, l.Name })
+                .Select(g => new ProductPerformance
+                {
+                    ProductName = g.Key.Name ?? "Unknown product",
+                    Quantity = g.Sum(x => x.Quantity),
+                    RevenueInUsd = Math.Round(g.Sum(x => x.Revenue), 2),
+                    ProfitInUsd = Math.Round(g.Sum(x => x.Revenue - x.Cost), 2)
+                })
+                .OrderByDescending(p => p.Quantity)
+                .Take(8)
+                .ToList();
+
+            var soldIds = sales.SelectMany(s => s.Lines).Select(l => l.ProductID).Distinct().ToList();
+            result.SlowProducts = await _context.products
+                .Where(p => p.IsActive && p.Inventory != null && p.Inventory.StockQuantity > 0 && !soldIds.Contains(p.ProductId))
+                .OrderByDescending(p => p.Inventory!.TotalCost)
+                .Take(8)
+                .Select(p => p.ProductName ?? "")
+                .ToListAsync();
+
+            return result;
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Models;
@@ -22,8 +22,15 @@ namespace POS_System.Service
 
         public async Task<bool> delete(Customer customer)
         {
-            entity.customers.Remove(customer);
-            return await entity.SaveChangesAsync() > 0;
+            try
+            {
+                entity.customers.Remove(customer);
+                return await entity.SaveChangesAsync() > 0;
+            }
+            catch (DbUpdateException)
+            {
+                return false; // still used by other records
+            }
         }
 
         public async Task<IEnumerable<Customer>> GetAll()
@@ -41,6 +48,7 @@ namespace POS_System.Service
         public async Task<bool> update(Customer customer)
         {
             entity.customers.Update(customer);
+            entity.Entry(customer).Property(c => c.Points).IsModified = false; // the form does not have the points
             return await entity.SaveChangesAsync() > 0;
         }
     }

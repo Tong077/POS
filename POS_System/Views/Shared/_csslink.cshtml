@@ -1,11 +1,10 @@
-﻿<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
-
-<link href="~/quixlab-bootstrap-main/theme/plugins/pg-calendar/css/pignose.calendar.min.css" rel="stylesheet" />
-<!-- Chartist -->
-<link href="~/quixlab-bootstrap-main/theme/plugins/chartist/css/chartist.min.css" rel="stylesheet" />
-<link href="~/quixlab-bootstrap-main/theme/plugins/chartist-plugin-tooltips/css/chartist-plugin-tooltip.css" rel="stylesheet" />
-<!-- Custom Stylesheet -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link href="~/quixlab-bootstrap-main/theme/css/style.css" rel="stylesheet" />
 <link href="~/quixlab-bootstrap-main/theme/plugins/toastr/css/toastr.min.css" rel="stylesheet" />
+<link href="~/css/pos-theme.css" rel="stylesheet" asp-append-version="true" />
 
+@* jQuery + Bootstrap are inside common.min.js. Loaded once here, so scripts inside the pages can use $ *@
+<script src="~/quixlab-bootstrap-main/theme/plugins/common/common.min.js"></script>
+<script src="~/quixlab-bootstrap-main/theme/plugins/toastr/js/toastr.min.js"></script>
+<script src="~/js/pos-ui.js" asp-append-version="true"></script>
+<script src="~/js/pos-drawer.js" asp-append-version="true"></script>

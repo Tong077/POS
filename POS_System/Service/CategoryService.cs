@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Models;
@@ -23,8 +23,15 @@ namespace POS_System.Service
 
         public async Task<bool> delete(Category category)
         {
-            entity.categories.Remove(category);
-            return await entity.SaveChangesAsync() > 0;
+            try
+            {
+                entity.categories.Remove(category);
+                return await entity.SaveChangesAsync() > 0;
+            }
+            catch (DbUpdateException)
+            {
+                return false; // still used by other records
+            }
         }
 
         public async Task<IEnumerable<Category>> GetAll()

@@ -1,639 +1,343 @@
-﻿using Humanizer;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.VisualBasic;
 using POS_System.Data;
+using POS_System.Helpers;
 using POS_System.Models;
 using POS_System.Models.DTO;
 using POS_System.Service;
-using System.Linq;
-using System.Security.Claims;
-using System.Threading.Tasks;
 
 namespace POS_System.Controllers
 {
+    // Only Admin manages users. Login, Logout and Profile are open below.
+    [Authorize]
     public class AccountController : Controller
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly EntityConntext _context;
-        private readonly IHttpContextAccessor _accessor;
-      
-        public AccountController(
-            SignInManager<ApplicationUser> signInManager,
-            UserManager<ApplicationUser> userManager,
-            EntityConntext context,
-            IHttpContextAccessor accessor
-            )
+        private readonly IApplicationRoleRepository _roles;
+        private readonly IImageRepository _image;
+
+        public AccountController(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager,
+            EntityConntext context, IApplicationRoleRepository roles, IImageRepository image)
         {
             _signInManager = signInManager;
             _userManager = userManager;
             _context = context;
-            this._accessor = accessor;
-           
+            _roles = roles;
+            _image = image;
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Index()
         {
             var users = await _userManager.Users.ToListAsync();
             var userViewModels = new List<UserViewModel>();
-
             foreach (var user in users)
             {
-                var roles = await _userManager.GetRolesAsync(user);
-                userViewModels.Add(new UserViewModel
-                {
-                    Id = user.Id,
-                    DisplayUsername = user.DisplayUsername ?? string.Empty,
-                    Email = user.Email ?? string.Empty,
-                    Roles = roles.ToList(),
-                    ImagePath = user.ImagePath ?? string.Empty,
-
-                });
+                userViewModels.Add(await ToViewModel(user));
             }
-
             return View(userViewModels);
         }
 
+        // New database: the first person to register becomes Admin. After that only Admin can add users.
         [HttpGet]
+        [AllowAnonymous]
         public async Task<IActionResult> Register()
         {
-            var model = new RegisterDTO();
-
-
-            ViewBag.Roles = new SelectList(
-                _context.ApplicationRoles.Where(r => r.IsActive).ToList(),
-                "RoleName",
-                "RoleName");
-            return View("Register", model);
+            var firstUser = !await _userManager.Users.AnyAsync();
+            if (!firstUser && !User.IsInRole("Admin")) return RedirectToAction("Login");
+            return await RegisterView(new RegisterDTO(), firstUser);
         }
 
         [HttpPost]
+        [AllowAnonymous]
         public async Task<IActionResult> Register(RegisterDTO model)
         {
-            if (ModelState.IsValid)
+            var firstUser = !await _userManager.Users.AnyAsync();
+            if (!firstUser && !User.IsInRole("Admin")) return Forbid();
+
+            if (firstUser)
             {
-                var user = new ApplicationUser
-                {
-                    UserName = Guid.NewGuid().ToString(),
-                    Email = model.Email,
-                    DisplayUsername = model.Username
-                };
-
-                // Handle image upload
-                if (model.Image != null && model.Image.Length > 0)
-                {
-                    var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif" };
-                    var extension = Path.GetExtension(model.Image.FileName).ToLower();
-
-                    if (!allowedExtensions.Contains(extension))
-                    {
-                        ModelState.AddModelError("Image", "Only JPG, JPEG, PNG, or GIF files are allowed.");
-                    }
-                    else if (model.Image.Length > 5 * 1024 * 1024)
-                    {
-                        ModelState.AddModelError("Image", "Image file size must be less than 5MB.");
-                    }
-                    else
-                    {
-                        var fileName = $"{Guid.NewGuid()}{extension}";
-                        var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/users", fileName);
-                        Directory.CreateDirectory(Path.GetDirectoryName(filePath));
-
-                        using (var stream = new FileStream(filePath, FileMode.Create))
-                        {
-                            await model.Image.CopyToAsync(stream);
-                        }
-                        user.ImagePath = $"/images/users/{fileName}";
-                    }
-                }
-
-                if (!ModelState.IsValid)
-                {
-                    ViewBag.Roles = new SelectList(
-                        await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync(),
-                        "RoleName",
-                        "RoleName"
-                    );
-                    return View("Register", model);
-                }
-
-                // Create the user
-                var result = await _userManager.CreateAsync(user, model.Password);
-
-                if (result.Succeeded)
-                {
-                    if (!string.IsNullOrEmpty(model.SelectedRole))
-                    {
-                        var selectedRole = await _context.ApplicationRoles
-                            .Where(r => r.IsActive && r.RoleName.ToLower() == model.SelectedRole.ToLower())
-                            .FirstOrDefaultAsync();
-
-                        if (selectedRole != null)
-                        {
-                            await _userManager.AddToRoleAsync(user, selectedRole.RoleName);
-                        }
-                        else
-                        {
-                            ModelState.AddModelError("SelectedRole", $"Role '{model.SelectedRole}' is not valid or active.");
-
-                            TempData["toastr-type"] = "error";
-                            TempData["toastr-message"] = "Is not valid or Active...!";
-                        }
-                    }
-                    else
-                    {
-
-                        TempData["toastr-type"] = "error";
-                        TempData["toastr-message"] = "A role must be selected.";
-                    }
-
-                    if (!ModelState.IsValid)
-                    {
-                        ViewBag.Roles = new SelectList(
-                            await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync(),
-                            "RoleName",
-                            "RoleName"
-                        );
-                        return View("Register", model);
-                    }
-
-                    await _signInManager.SignInAsync(user, isPersistent: false);
-                    TempData["toastr-type"] = "success";
-                    TempData["toastr-message"] = "The User Has Been Create Success Fully...!";
-                    return RedirectToAction("Index");
-                }
-
-                foreach (var error in result.Errors)
-                {
-                    ModelState.AddModelError("", error.Description);
-                }
+                if (!await _context.ApplicationRoles.AnyAsync(r => r.RoleName == "Admin"))
+                    await _roles.create(new ApplicationRole { RoleName = "Admin", Description = "Full access", IsActive = true });
+                model.SelectedRole = "Admin";
             }
 
-            ViewBag.Roles = new SelectList(
-                await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync(),
-                "RoleName",
-                "RoleName"
-            );
-            return View("Register", model);
+            var role = await FindRole(model.SelectedRole);
+            if (role == null) ModelState.AddModelError("SelectedRole", "Please select a role.");
+            if (!ModelState.IsValid) return await RegisterView(model, firstUser);
+
+            var user = new ApplicationUser
+            {
+                UserName = Guid.NewGuid().ToString(),
+                Email = model.Email,
+                DisplayUsername = model.Username?.Trim()
+            };
+            if (!await SaveImage(user, model.Image)) return await RegisterView(model, firstUser);
+
+            var result = await _userManager.CreateAsync(user, model.Password);
+            if (!result.Succeeded)
+            {
+                await _image.DeleteAsync(user.ImagePath, ImageFolder.Users);
+                AddErrors(result);
+                return await RegisterView(model, firstUser);
+            }
+
+            await _userManager.AddToRoleAsync(user, role!.RoleName!);
+            if (firstUser)
+            {
+                this.ToastSuccess("Your admin account is ready. Please log in.");
+                return RedirectToAction("Login");
+            }
+            this.ToastSuccess($"{user.DisplayUsername} was added. You can now give permissions.");
+            return RedirectToAction("Index");
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Edit(string ID)
         {
-            if (string.IsNullOrEmpty(ID))
-            {
-                return NotFound();
-            }
-            var user = await _userManager.FindByIdAsync(ID);
-            if (user == null)
-            {
-                return NotFound();
-            }
-            var roles = await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync();
-            var userRoles = await _userManager.GetRolesAsync(user);
-            var selectedRole = userRoles.FirstOrDefault();
-
-            var model = new EditUserDTO
-            {
-                Id = user.Id,
-                Username = user.UserName,
-                DisplayUsername = user.DisplayUsername,
-                Email = user.Email,
-                SelectedRole = selectedRole,
-                CurrentImagePath = user.ImagePath
-            };
-            ViewBag.Roles = new SelectList(roles, "RoleName", "RoleName", selectedRole);
-            return View(model);
+            var user = string.IsNullOrEmpty(ID) ? null : await _userManager.FindByIdAsync(ID);
+            if (user == null) return NotFound();
+            return await EditView("Edit", await ToEditModel(user));
         }
 
         [HttpPost]
-        public async Task<IActionResult> Update(EditUserDTO model)
-        {
-            if (ModelState.IsValid)
-            {
-                var user = await _userManager.FindByIdAsync(model.Id);
-                if (user == null)
-                {
-                    return NotFound();
-                }
+        [Authorize(Roles = "Admin")]
+        public Task<IActionResult> Update(EditUserDTO model) => SaveUser(model, "Edit", canChangeRole: true);
 
-
-                user.UserName = model.DisplayUsername;
-                user.DisplayUsername = model.DisplayUsername;
-                user.Email = model.Email;
-
-               
-                if (model.Image != null && model.Image.Length > 0)
-                {
-                    var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif" };
-                    var extension = Path.GetExtension(model.Image.FileName).ToLower();
-
-                    if (!allowedExtensions.Contains(extension))
-                    {
-                        ModelState.AddModelError("Image", "Only JPG, JPEG, PNG, or GIF files are allowed.");
-                    }
-                    else if (model.Image.Length > 5 * 1024 * 1024)
-                    {
-                        ModelState.AddModelError("Image", "Image file size must be less than 5MB.");
-                    }
-                    else
-                    {
-                        // Delete old image if exists
-                        if (!string.IsNullOrEmpty(user.ImagePath))
-                        {
-                            var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", user.ImagePath.TrimStart('/'));
-                            if (System.IO.File.Exists(oldImagePath))
-                            {
-                                System.IO.File.Delete(oldImagePath);
-                            }
-                        }
-
-                        // Save new image
-                        var fileName = $"{Guid.NewGuid()}{extension}";
-                        var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/users", fileName);
-                        Directory.CreateDirectory(Path.GetDirectoryName(filePath));
-
-                        using (var stream = new FileStream(filePath, FileMode.Create))
-                        {
-                            await model.Image.CopyToAsync(stream);
-                        }
-
-                        user.ImagePath = $"/images/users/{fileName}";
-                    }
-                }
-
-                if (!ModelState.IsValid)
-                {
-                    ViewBag.Roles = new SelectList(
-                        await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync(),
-                        "RoleName",
-                        "RoleName",
-                        model.SelectedRole
-                    );
-                    return View(model);
-                }
-
-
-                var updateResult = await _userManager.UpdateAsync(user);
-                if (updateResult.Succeeded)
-                {
-                    var currentUserId = _userManager.GetUserId(User);
-                    if (user.Id == currentUserId)
-                    {
-                        _accessor.HttpContext.Session.SetString("UserName", user.DisplayUsername ?? user.UserName); // Update session with DisplayUsername
-                        _accessor.HttpContext.Session.SetString("Image", string.IsNullOrEmpty(user.ImagePath) ? "wwwroot/images/users" : user.ImagePath);
-                    }
-
-                    // Update roles
-                    var currentRoles = await _userManager.GetRolesAsync(user);
-                    if (currentRoles.Any())
-                    {
-                        await _userManager.RemoveFromRolesAsync(user, currentRoles);
-                    }
-
-                    if (!string.IsNullOrEmpty(model.SelectedRole))
-                    {
-                        var roles = await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync();
-                        var selectedRole = roles.FirstOrDefault(r => r.RoleName.ToLower() == model.SelectedRole.ToLower());
-                        if (selectedRole != null)
-                        {
-                            await _userManager.AddToRoleAsync(user, selectedRole.RoleName);
-                        }
-                        else
-                        {
-                            ModelState.AddModelError("SelectedRole", $"Role '{model.SelectedRole}' is not valid or active.");
-                            ViewBag.Roles = new SelectList(roles, "RoleName", "RoleName", model.SelectedRole);
-                            return View(model);
-                        }
-                    }
-                    TempData["toastr-type"] = "success";
-                    TempData["toastr-message"] = "The User Has Been Update Success Fully...!";
-                    return RedirectToAction("Index");
-                }
-
-                foreach (var error in updateResult.Errors)
-                {
-                    ModelState.AddModelError("", error.Description);
-                }
-            }
-
-         
-            ViewBag.Roles = new SelectList(
-                await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync(),
-                "RoleName",
-                "RoleName",
-                model.SelectedRole
-            );
-            return View(model);
-        }
         [HttpGet]
-        public async Task<IActionResult> Profile(string id)
-
+        public async Task<IActionResult> Profile(string? id)
         {
-            if (string.IsNullOrEmpty(id))
-            {
-                return NotFound();
-            }
-            var user = await _userManager.FindByIdAsync(id);
-            if (user == null)
-            {
-                return NotFound();
-            }
-            var roles = await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync();
-            var userRoles = await _userManager.GetRolesAsync(user);
-            var selectedRole = userRoles.FirstOrDefault();
+            // Other people's profiles are only for Admin
+            var myId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(id)) id = myId;
+            if (id != myId && !User.IsInRole("Admin")) return Forbid();
 
-            var model = new EditUserDTO
-            {
-                Id = user.Id,
-                Username = user.UserName,
-                DisplayUsername = user.DisplayUsername,
-                Email = user.Email,
-                SelectedRole = selectedRole,
-                CurrentImagePath = user.ImagePath
-            };
-            ViewBag.Roles = new SelectList(roles, "RoleName", "RoleName", selectedRole);
-            return View(model);
+            var user = await _userManager.FindByIdAsync(id!);
+            if (user == null) return NotFound();
+            return await EditView("Profile", await ToEditModel(user));
         }
-
 
         [HttpPost]
         public async Task<IActionResult> UpdateProFile(EditUserDTO model)
         {
-            if (ModelState.IsValid)
+            var isAdmin = User.IsInRole("Admin");
+            if (model.Id != _userManager.GetUserId(User) && !isAdmin) return Forbid();
+            return await SaveUser(model, "Profile", canChangeRole: isAdmin);
+        }
+
+        private async Task<IActionResult> SaveUser(EditUserDTO model, string view, bool canChangeRole)
+        {
+            var user = string.IsNullOrEmpty(model.Id) ? null : await _userManager.FindByIdAsync(model.Id);
+            if (user == null) return NotFound();
+            model.CurrentImagePath = user.ImagePath;
+
+            if (string.IsNullOrWhiteSpace(model.DisplayUsername)) ModelState.AddModelError("DisplayUsername", "Please enter the username.");
+            if (string.IsNullOrWhiteSpace(model.Email)) ModelState.AddModelError("Email", "Please enter the email.");
+
+            var currentRoles = await _userManager.GetRolesAsync(user);
+            var role = canChangeRole ? await FindRole(model.SelectedRole) : null;
+            if (canChangeRole)
             {
-                var user = await _userManager.FindByIdAsync(model.Id);
-                if (user == null)
-                {
-                    return NotFound();
-                }
+                if (role == null) ModelState.AddModelError("SelectedRole", "Please select a role.");
+                else if (role.RoleName != "Admin" && await IsLastAdmin(user)) ModelState.AddModelError("SelectedRole", "This is the last Admin. Add another Admin first.");
+            }
+            else
+            {
+                model.SelectedRole = currentRoles.FirstOrDefault();
+            }
+            if (!ModelState.IsValid) return await EditView(view, model);
 
-                user.UserName = model.DisplayUsername;
-                user.DisplayUsername = model.DisplayUsername;
-                user.Email = model.Email;
+            var oldImage = user.ImagePath;
+            if (model.RemoveImage) user.ImagePath = null;
+            if (!await SaveImage(user, model.Image)) return await EditView(view, model);
 
-                if (model.Image != null && model.Image.Length > 0)
-                {
-                    var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif" };
-                    var extension = Path.GetExtension(model.Image.FileName).ToLower();
+            user.UserName = model.DisplayUsername!.Trim();
+            user.DisplayUsername = user.UserName;
+            user.Email = model.Email!.Trim();
+            var result = await _userManager.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                if (user.ImagePath != oldImage) await _image.DeleteAsync(user.ImagePath, ImageFolder.Users);
+                AddErrors(result);
+                return await EditView(view, model);
+            }
+            if (user.ImagePath != oldImage) await _image.DeleteAsync(oldImage, ImageFolder.Users);
 
-                    if (!allowedExtensions.Contains(extension))
-                    {
-                        ModelState.AddModelError("Image", "Only JPG, JPEG, PNG, or GIF files are allowed.");
-                    }
-                    else if (model.Image.Length > 5 * 1024 * 1024)
-                    {
-                        ModelState.AddModelError("Image", "Image file size must be less than 5MB.");
-                    }
-                    else
-                    {
-                        if (!string.IsNullOrEmpty(user.ImagePath))
-                        {
-                            var oldImagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", user.ImagePath.TrimStart('/'));
-                            if (System.IO.File.Exists(oldImagePath))
-                            {
-                                System.IO.File.Delete(oldImagePath);
-                            }
-                        }
-
-                        var fileName = $"{Guid.NewGuid()}{extension}";
-                        var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/users", fileName);
-                        Directory.CreateDirectory(Path.GetDirectoryName(filePath));
-
-                        using (var stream = new FileStream(filePath, FileMode.Create))
-                        {
-                            await model.Image.CopyToAsync(stream);
-                        }
-
-                        user.ImagePath = $"/images/users/{fileName}";
-                    }
-                }
-
-                if (!ModelState.IsValid)
-                {
-                    ViewBag.Roles = new SelectList(
-                        await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync(),
-                        "RoleName",
-                        "RoleName",
-                        model.SelectedRole
-                    );
-                    return View(model);
-                }
-
-                var updateResult = await _userManager.UpdateAsync(user);
-                if (updateResult.Succeeded)
-                {
-                    var currentUserId = _userManager.GetUserId(User);
-                    if (user.Id == currentUserId)
-                    {
-                        _accessor.HttpContext.Session.SetString("UserName", user.DisplayUsername ?? user.UserName);
-                        _accessor.HttpContext.Session.SetString("Image", string.IsNullOrEmpty(user.ImagePath) ? "wwwroot/images/users" : user.ImagePath);
-                    }
-
-                    if (User.IsInRole("Admin"))
-                    {
-                        var currentRoles = await _userManager.GetRolesAsync(user);
-                        if (currentRoles.Any())
-                        {
-                            await _userManager.RemoveFromRolesAsync(user, currentRoles);
-                        }
-
-                        if (!string.IsNullOrEmpty(model.SelectedRole))
-                        {
-                            var roles = await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync();
-                            var selectedRole = roles.FirstOrDefault(r => r.RoleName.ToLower() == model.SelectedRole.ToLower());
-                            if (selectedRole != null)
-                            {
-                                await _userManager.AddToRoleAsync(user, selectedRole.RoleName);
-                            }
-                            else
-                            {
-                                ModelState.AddModelError("SelectedRole", $"Role '{model.SelectedRole}' is not valid or active.");
-                                ViewBag.Roles = new SelectList(roles, "RoleName", "RoleName", model.SelectedRole);
-                                return View(model);
-                            }
-                        }
-                    }
-
-                    TempData["toastr-type"] = "success";
-                    TempData["toastr-message"] = "The User Has Been Updated Successfully...!";
-                    return RedirectToAction("Profile", new { id = model.Id });
-                }
-
-                foreach (var error in updateResult.Errors)
-                {
-                    ModelState.AddModelError("", error.Description);
-                }
+            if (role != null && !(currentRoles.Count == 1 && currentRoles[0] == role.RoleName))
+            {
+                await _userManager.RemoveFromRolesAsync(user, currentRoles);
+                await _userManager.AddToRoleAsync(user, role.RoleName!);
+                await _userManager.UpdateSecurityStampAsync(user); // the old login stops working
             }
 
-            ViewBag.Roles = new SelectList(
-                await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync(),
-                "RoleName",
-                "RoleName",
-                model.SelectedRole
-            );
-            return View(model);
+            if (user.Id == _userManager.GetUserId(User)) await _signInManager.RefreshSignInAsync(user);
+
+            this.ToastSuccess("Changes were saved.");
+            return view == "Profile" ? RedirectToAction("Profile", new { id = user.Id }) : RedirectToAction("Index");
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Delete(string Id)
         {
-            if (string.IsNullOrEmpty(Id))
-            {
-                return NotFound();
-            }
-            var user = await _userManager.FindByIdAsync(Id);
-            if ((user == null))
-            {
-                return NotFound();
-            }
-            var userRoles = await _userManager.GetRolesAsync(user);
-            var model = new UserViewModel
-            {
-                Id = user.Id,
-                Username = user.UserName,
-                Email = user.Email,
-                Roles = userRoles.ToList(),
-                ImagePath = user.ImagePath
-            };
-            return View(model);
-
+            var user = string.IsNullOrEmpty(Id) ? null : await _userManager.FindByIdAsync(Id);
+            if (user == null) return NotFound();
+            return View(await ToViewModel(user));
         }
+
         [HttpPost]
-        public async Task<IActionResult> Delete(UserViewModel model)
+        [ActionName("Delete")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteConfirmed(string Id)
         {
-            var user = await _userManager.FindByIdAsync(model.Id);
-            if (user == null)
-            {
-                return NotFound();
-            }
+            var user = string.IsNullOrEmpty(Id) ? null : await _userManager.FindByIdAsync(Id);
+            if (user == null) return NotFound();
 
-           
-            if (!string.IsNullOrEmpty(user.ImagePath))
+            if (user.Id == _userManager.GetUserId(User))
+                this.ToastWarning("You cannot delete your own account.");
+            else if (await IsLastAdmin(user))
+                this.ToastWarning("You cannot delete the last Admin.");
+            else if (await _context.sales.AnyAsync(s => s.UserId == user.Id))
+                this.ToastWarning("This user has sales, so the account cannot be deleted. Remove their permissions instead.");
+            else
             {
-                var imagePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", user.ImagePath.TrimStart('/'));
-                if (System.IO.File.Exists(imagePath))
+                await _context.RolePermissions.Where(p => p.UserID == user.Id).ExecuteDeleteAsync();
+                var result = await _userManager.DeleteAsync(user);
+                if (result.Succeeded)
                 {
-                    System.IO.File.Delete(imagePath);
+                    await _image.DeleteAsync(user.ImagePath, ImageFolder.Users);
+                    this.ToastSuccess("The user was deleted.");
                 }
+                else this.ToastError("The user was not deleted. Please try again.");
             }
-
-            // Delete the user
-            var result = await _userManager.DeleteAsync(user);
-            if (result.Succeeded)
-            {
-                return RedirectToAction("Index");
-            }
-
-            foreach (var error in result.Errors)
-            {
-                ModelState.AddModelError("", error.Description);
-            }
-
-            // If deletion fails, re-populate the model and return the view
-            var userRoles = await _userManager.GetRolesAsync(user);
-            model.Username = user.UserName;
-            model.Email = user.Email;
-            model.Roles = userRoles.ToList();
-            model.ImagePath = user.ImagePath;
-
-            return View(model);
+            return RedirectToAction("Index");
         }
 
         [HttpGet]
-        public IActionResult Login(string returnUrl = null)
+        [AllowAnonymous]
+        public async Task<IActionResult> Login(string? returnUrl = null)
         {
-            var model = new LoginDTO
-            {
-                ReturnUrl = returnUrl
-            };
-            return View(model);
+            if (User.Identity?.IsAuthenticated == true) return RedirectToAction("Index", "Home");
+            if (!await _userManager.Users.AnyAsync()) return RedirectToAction("Register");
+            return View(new LoginDTO { ReturnUrl = returnUrl });
         }
 
-
-        
         [HttpPost]
+        [AllowAnonymous]
         public async Task<IActionResult> Login(LoginDTO model)
         {
-            if (!ModelState.IsValid)
+            if (string.IsNullOrWhiteSpace(model.Email) || string.IsNullOrEmpty(model.Password))
             {
+                this.ToastWarning("Please enter your email and password.");
                 return View(model);
             }
 
-            var user = await _userManager.FindByEmailAsync(model.Email);
+            var user = await _userManager.FindByEmailAsync(model.Email.Trim());
             if (user == null)
             {
-                TempData["toastr-type"] = "error";
-                TempData["toastr-message"] = "Invalid email or password.";
+                this.ToastError("Invalid email or password.");
                 return View(model);
             }
 
-            var passwordValid = await _userManager.CheckPasswordAsync(user, model.Password);
-            if (!passwordValid)
+            var result = await _signInManager.PasswordSignInAsync(user, model.Password, isPersistent: false, lockoutOnFailure: true);
+            if (result.IsLockedOut)
             {
-                TempData["toastr-type"] = "error";
-                TempData["toastr-message"] = "Invalid email or password.";
+                this.ToastError("Too many wrong passwords. Please wait 10 minutes.");
+                return View(model);
+            }
+            if (!result.Succeeded)
+            {
+                this.ToastError("Invalid email or password.");
                 return View(model);
             }
 
-            var permissionService = _accessor.HttpContext.RequestServices.GetRequiredService<IApplyPermissionRepository>();
-            var permissions = await permissionService.GetUserPermissionsAsync(user.Id);
-           
-
-            var claims = new List<Claim> {
-                    new Claim(ClaimTypes.NameIdentifier, user.Id),
-                    new Claim(ClaimTypes.Name, user.UserName)
-                };
-            claims.AddRange(permissions.Select(p => new Claim("Permission", p)));
-           
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            var principal = new ClaimsPrincipal(identity);
-            await _signInManager.SignInAsync(user, new AuthenticationProperties { IsPersistent = false });
-            
-
-            _accessor.HttpContext.Session.SetString("UserName", user.UserName ?? user.UserName);
-            _accessor.HttpContext.Session.SetString("Image", string.IsNullOrEmpty(user.ImagePath) ? "wwwroot/images/users" : user.ImagePath);
-
-            TempData["toastr-type"] = "success";
-            TempData["toastr-message"] = "Login successful...!";
-            return RedirectToLocal(model.ReturnUrl);
+            this.ToastSuccess($"Welcome back, {user.DisplayUsername ?? user.Email}!");
+            return Url.IsLocalUrl(model.ReturnUrl) ? Redirect(model.ReturnUrl!) : RedirectToAction("Index", "Home");
         }
-        private IActionResult RedirectToLocal(string returnUrl)
-        {
-            if (Url.IsLocalUrl(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            TempData["toastr-type"] = "success";
-            TempData["toastr-message"] = "Login successful...!";
-            return RedirectToAction("Index", "Home");
-        }
-
 
         [HttpPost]
+        [AllowAnonymous]
         public async Task<IActionResult> Logout()
         {
-            await _accessor.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             await _signInManager.SignOutAsync();
-
-
-            TempData.Clear();
-            TempData["toastr-type"] = "success";
-            TempData["toastr-message"] = "Sign out successful...!";
+            HttpContext.Session.Clear();
+            this.ToastSuccess("You are logged out. See you soon!");
             return RedirectToAction("Login", "Account");
         }
 
+        [HttpGet]
+        public IActionResult AccessDenied() => View();
 
-       
+        // ---------- helpers ----------
+
+        private async Task<ApplicationRole?> FindRole(string? name) =>
+            string.IsNullOrEmpty(name) ? null : await _context.ApplicationRoles.FirstOrDefaultAsync(r => r.IsActive && r.RoleName == name);
+
+        private async Task<bool> IsLastAdmin(ApplicationUser user)
+        {
+            var admins = await _userManager.GetUsersInRoleAsync("Admin");
+            return admins.Count == 1 && admins[0].Id == user.Id;
+        }
+
+        private async Task<bool> SaveImage(ApplicationUser user, IFormFile? image)
+        {
+            if (image == null || image.Length == 0) return true;
+            var (fileName, error) = await _image.UploadAsync(image, ImageFolder.Users);
+            if (error != null)
+            {
+                ModelState.AddModelError("Image", error);
+                return false;
+            }
+            user.ImagePath = _image.GetUrl(fileName, ImageFolder.Users);
+            return true;
+        }
+
+        private void AddErrors(IdentityResult result)
+        {
+            foreach (var error in result.Errors) ModelState.AddModelError("", error.Description);
+        }
+
+        private async Task<SelectList> RoleList(string? selected) =>
+            new(await _context.ApplicationRoles.Where(r => r.IsActive).ToListAsync(), "RoleName", "RoleName", selected);
+
+        private async Task<IActionResult> RegisterView(RegisterDTO model, bool firstUser)
+        {
+            ViewBag.Roles = await RoleList(model.SelectedRole);
+            ViewBag.FirstUser = firstUser;
+            return View("Register", model);
+        }
+
+        private async Task<IActionResult> EditView(string view, EditUserDTO model)
+        {
+            ViewBag.Roles = await RoleList(model.SelectedRole);
+            return View(view, model);
+        }
+
+        private async Task<EditUserDTO> ToEditModel(ApplicationUser user) => new()
+        {
+            Id = user.Id,
+            Username = user.UserName,
+            DisplayUsername = user.DisplayUsername,
+            Email = user.Email,
+            SelectedRole = (await _userManager.GetRolesAsync(user)).FirstOrDefault(),
+            CurrentImagePath = user.ImagePath
+        };
+
+        private async Task<UserViewModel> ToViewModel(ApplicationUser user) => new()
+        {
+            Id = user.Id,
+            Username = user.DisplayUsername ?? user.UserName ?? "",
+            DisplayUsername = user.DisplayUsername ?? user.Email,
+            Email = user.Email ?? "",
+            Roles = (await _userManager.GetRolesAsync(user)).ToList(),
+            ImagePath = user.ImagePath ?? ""
+        };
     }
 }
-
-    
-

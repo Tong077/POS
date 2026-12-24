@@ -1,4 +1,4 @@
-﻿namespace POS_System.Models.DTO
+namespace POS_System.Models.DTO
 {
     public class EditUserDTO
     {
@@ -8,6 +8,7 @@
         public string? Email { get; set; }
         public string? SelectedRole { get; set; }
         public IFormFile? Image { get; set; }
+        public bool RemoveImage { get; set; }
         public string? CurrentImagePath { get; set; }
     }
 }

@@ -1,10 +1,9 @@
-﻿@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Identity
 @using POS_System.Models
 @inject UserManager<ApplicationUser> UserManager
 @model POS_System.Models.DTO.EditUserDTO
 @{
     ViewData["Title"] = "User Profile";
-    Layout = "_Login";
 }
 
 <div class="container mt-4">
@@ -14,14 +13,7 @@
             <div class="card shadow-sm">
                 <div class="card-body text-center">
                     <div class="mb-3">
-                        @if (!string.IsNullOrEmpty(Model.CurrentImagePath))
-                        {
-                            <img src="@Model.CurrentImagePath" class="rounded-circle" style="width: 120px; height: 120px; object-fit: cover;" alt="Profile Image" />
-                        }
-                        else
-                        {
-                            <img src="~/images/default-user.png" class="rounded-circle" style="width: 120px; height: 120px; object-fit: cover;" alt="Default Image" />
-                        }
+                        <partial name="_Avatar" model='(Model.CurrentImagePath, Model.DisplayUsername, "big")' />
                     </div>
                     <h4>@Model.DisplayUsername</h4>
                     <p class="text-muted">@Model.Email</p>
@@ -61,13 +53,14 @@
 
                         <div class="form-group">
                             <label>Profile Image</label>
-                            <input type="file" asp-for="Image" class="form-control-file mt-1" />
+                            <input type="file" asp-for="Image" class="form-control-file mt-1" accept="image/*" />
+                            @if (!string.IsNullOrEmpty(Model.CurrentImagePath)) { <div class="custom-control custom-checkbox mt-2"><input asp-for="RemoveImage" class="custom-control-input" /><label asp-for="RemoveImage" class="custom-control-label">Remove this picture</label></div> }
                             <span asp-validation-for="Image" class="text-danger"></span>
                         </div>
 
                         <div class="text-right">
                             <button type="submit" class="btn btn-success btn-sm">Save Changes</button>
-                            <a asp-controller="Home" asp-action="Index" class="btn btn-danger btn-sm">Cancel</a>
+                            <a asp-controller="Home" asp-action="Index" class="btn btn-light btn-sm">Cancel</a>
                         </div>
                     </form>
                 </div>

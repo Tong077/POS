@@ -1,61 +1,27 @@
-﻿@model POS_System.Models.DTO.LoginDTO
-
+@model POS_System.Models.DTO.LoginDTO
+@inject POS_System.Service.IImageRepository Image
+@inject POS_System.Service.ISettingRepository Setting
 @{
-    ViewData["Title"] = "Login Form";
+    ViewData["Title"] = "Login";
     Layout = "_Login";
 }
-
-<div id="preloader">
-    <div class="loader">
-        <svg class="circular" viewBox="25 25 50 50">
-            <circle class="path" cx="50" cy="50" r="20" fill="none" stroke-width="3" stroke-miterlimit="10" />
-        </svg>
-    </div>
-</div>
-
-<div style="padding: 150px">
-    <div class="login-form-bg h-100">
-        <div class="container h-100">
-            <div class="row justify-content-center h-100">
-                <div class="col-xl-6">
-                    <div class="form-input-content">
-                        <div class="card login-form mb-0">
-                            <div class="card-body pt-5">
-                                <a class="text-center" href="index.html"> <h4>Login</h4></a>
-
-                                <form asp-action="Login" asp-controller="Account" method="post" novalidate>
-                                    @* Display model-level validation errors *@
-                                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-
-                                    <div class="form-group mb-3">
-                                        <label asp-for="Email" class="form-label">Email</label>
-                                        <input type="text" asp-for="Email" class="form-control" placeholder="Enter your email" />
-                                        <span asp-validation-for="Email" class="text-danger"></span>
-                                    </div>
-
-                                    <div class="form-group mb-3">
-                                        <label asp-for="Password" class="form-label">Password</label>
-                                        <input type="password" asp-for="Password" class="form-control" placeholder="Enter your password" />
-                                        <span asp-validation-for="Password" class="text-danger"></span>
-                                    </div>
-
-                                    <div class="d-flex justify-content-center">
-                                        <button type="submit" class="btn btn-primary w-30">Sign In</button>
-                                    </div>
-                                </form>
-                                <p class="mt-5 login-form__footer">Don't have an account? <a asp-action="Register" asp-controller="Account" class="text-primary">Sign Up</a> now</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+<div class="login-page">
+    <div class="login-card">
+        @if (Setting.Get().Logo is string logo) { <img src="@Image.GetUrl(logo, "shop")" alt="" class="logo-image" /> }
+        else { <div class="logo"><i class="fa-solid fa-store"></i></div> }
+        <h3 class="text-center mb-1">@Setting.Get().ShopName</h3>
+        <p class="text-center text-muted mb-4">Log in to start selling</p>
+        <form asp-action="Login" asp-controller="Account" method="post">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div class="form-group">
+                <label asp-for="Email">Email</label>
+                <input type="email" asp-for="Email" class="form-control" placeholder="you@example.com" autocomplete="username" required autofocus />
             </div>
-        </div>
+            <div class="form-group">
+                <label asp-for="Password">Password</label>
+                <input type="password" asp-for="Password" class="form-control" placeholder="Your password" autocomplete="current-password" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-pay">Log in</button>
+        </form>
     </div>
 </div>
-
-
-
-
-
-
-

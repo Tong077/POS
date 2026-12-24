@@ -1,0 +1,80 @@
+@model POS_System.Models.Sale
+@inject POS_System.Service.IImageRepository Image
+@{
+    Layout = null;
+    var shop = (POS_System.Models.PosSettings)ViewBag.Settings;
+    string Money(decimal? amount) => MoneyHelper.Format(amount, Model.Currency);
+    var otherCurrency = Model.Currency == "KHR" ? "USD" : "KHR";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Receipt #@Model.SaleID</title>
+    <style>
+        body { font-family: "Segoe UI", "Khmer UI", "Leelawadee UI", sans-serif; font-size: 13px; color: #000; background: #eef0f6; margin: 0; padding: 20px; }
+        .paper { width: 72mm; margin: 0 auto; background: #fff; padding: 5mm 4mm; }
+        h2 { margin: 0 0 4px; font-size: 18px; }
+        .logo { max-width: 40mm; max-height: 22mm; margin-bottom: 4px; }
+        .center { text-align: center; }
+        .line { border-top: 1px dashed #000; margin: 8px 0; }
+        .row { display: flex; justify-content: space-between; gap: 8px; margin: 3px 0; }
+        .total { font-size: 17px; font-weight: 700; }
+        .void { border: 2px solid #000; padding: 4px; text-align: center; font-weight: 700; margin: 8px 0; }
+        .actions { text-align: center; margin-top: 16px; }
+        .actions button { padding: 12px 26px; font-size: 15px; border: 0; border-radius: 6px; background: #5f5ae6; color: #fff; cursor: pointer; }
+        @@page { size: 80mm auto; margin: 0; }
+        @@media print { body { background: #fff; padding: 0; } .actions { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="paper">
+        <div class="center">
+            @if (shop.Logo != null) { <img src="@Image.GetUrl(shop.Logo, "shop")" alt="" class="logo" /> }
+            <h2>@shop.ShopName</h2>
+            @if (!string.IsNullOrEmpty(shop.Address)) { <div>@shop.Address</div> }
+            @if (!string.IsNullOrEmpty(shop.Phone)) { <div>Tel: @shop.Phone</div> }
+        </div>
+        <div class="line"></div>
+        <div class="row"><span>Receipt #@Model.SaleID</span><span>@Model.SaleDate.ToString("dd/MM/yyyy HH:mm")</span></div>
+        <div class="row"><span>Cashier</span><span>@Model.ApplicationUser?.DisplayUsername</span></div>
+        @if (Model.Customer != null) { <div class="row"><span>Customer</span><span>@Model.Customer.CustomerName</span></div> }
+        @if (Model.Status == POS_System.Models.SaleStatus.Refunded) { <div class="void">REFUNDED @Model.RefundedAt?.ToString("dd/MM/yyyy")</div> }
+        <div class="line"></div>
+        @foreach (var item in Model.SaleDetails!)
+        {
+            <div>@item.Product?.ProductName</div>
+            <div class="row"><span>@item.Quantity?.ToString("0.##") x @Money(item.Price)</span><span>@Money(item.TotalAmount)</span></div>
+        }
+        <div class="line"></div>
+        @if (Model.DiscountAmount > 0 || Model.PointsDiscount > 0 || Model.TaxAmount > 0) { <div class="row"><span>Subtotal</span><span>@Money(Model.SubTotal)</span></div> }
+        @if (Model.DiscountAmount > 0) { <div class="row"><span>Discount @Model.DiscountPercent.ToString("0.##")%</span><span>-@Money(Model.DiscountAmount)</span></div> }
+        @if (Model.PointsUsed > 0) { <div class="row"><span>@Model.PointsUsed points</span><span>-@Money(Model.PointsDiscount)</span></div> }
+        @if (Model.TaxAmount > 0) { <div class="row"><span>Tax</span><span>@Money(Model.TaxAmount)</span></div> }
+        <div class="row total"><span>TOTAL</span><span>@Money(Model.TotalAmount)</span></div>
+        @if (Model.ExchangeRate > 0)
+        {
+            <div class="row"><span>$1 = @Model.ExchangeRate.ToString("N0") ៛</span><span>@MoneyHelper.Format(MoneyHelper.Convert(Model.TotalAmount ?? 0, Model.Currency, otherCurrency, Model.ExchangeRate), otherCurrency)</span></div>
+        }
+        <div class="line"></div>
+        <div class="row"><span>Paid by</span><span>@Model.PaymentMethod</span></div>
+        @if (Model.PaymentMethod == "Cash")
+        {
+            @if (Model.PaidUSD > 0) { <div class="row"><span>Cash $</span><span>@MoneyHelper.Format(Model.PaidUSD, "USD")</span></div> }
+            @if (Model.PaidKHR > 0) { <div class="row"><span>Cash ៛</span><span>@MoneyHelper.Format(Model.PaidKHR, "KHR")</span></div> }
+            <div class="row"><span>Change</span><span>@Money(Model.ChangeAmount)</span></div>
+        }
+        <div class="line"></div>
+        @if (shop.PointsOn && Model.Customer != null)
+        {
+            <div class="row"><span>Points from this sale</span><span>+@Model.PointsEarned</span></div>
+            <div class="row"><span>Your points now</span><span>@Model.Customer.Points.ToString("N0")</span></div>
+            <div class="line"></div>
+        }
+        <div class="center">@shop.ReceiptFooter</div>
+    </div>
+    <div class="actions"><button type="button" onclick="window.print()">Print</button></div>
+    @if (Context.Request.Query["print"] == "true") { <script>window.addEventListener('load', () => window.print());</script> }
+</body>
+</html>

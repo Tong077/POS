@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Models;
@@ -16,6 +16,9 @@ namespace POS_System.Service
         }
         public async Task<bool> AddPermissionAsync(Permission permission)
         {
+            permission.Name = permission.Name?.Trim();
+            if (string.IsNullOrEmpty(permission.Name)) return false;
+            if (await _Context.Permissions.AnyAsync(p => p.Name == permission.Name && p.PermissionId != permission.PermissionId)) return false;
             _Context.Permissions.Add(permission);
             return await _Context.SaveChangesAsync() > 0;
         }
@@ -41,6 +44,9 @@ namespace POS_System.Service
 
         public async Task<bool> UpdatePermissionAsync(Permission permission)
         {
+            permission.Name = permission.Name?.Trim();
+            if (string.IsNullOrEmpty(permission.Name)) return false;
+            if (await _Context.Permissions.AnyAsync(p => p.Name == permission.Name && p.PermissionId != permission.PermissionId)) return false;
             _Context.Permissions.Update(permission);
             return await _Context.SaveChangesAsync() > 0;
         }

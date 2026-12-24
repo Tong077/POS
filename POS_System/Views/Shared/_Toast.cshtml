@@ -1,0 +1,18 @@
+@* Shows the toast that a controller set with this.ToastSuccess / ToastError / ToastWarning *@
+@{
+    var toastType = TempData["toastr-type"] as string;
+    var toastMessage = TempData["toastr-message"] as string;
+    if (toastMessage != null && toastType != "success" && toastType != "error" && toastType != "info") { toastType = "warning"; }
+
+    // No toast set but the form has mistakes: show the first one
+    if (toastMessage == null && !ViewData.ModelState.IsValid)
+    {
+        toastType = "warning";
+        toastMessage = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrEmpty(m))
+            ?? "Please check the form and try again.";
+    }
+}
+@if (toastMessage != null)
+{
+    <div id="pageToast" data-type="@toastType" data-message="@toastMessage" hidden></div>
+}

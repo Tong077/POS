@@ -1,0 +1,46 @@
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
+@model List<POS_System.Models.DTO.ReorderSuggestion>
+@{
+    ViewData["Title"] = "Smart Reorder";
+    var canAdd = (await AuthorizationService.AuthorizeAsync(User, "Create")).Succeeded;
+}
+<div class="card">
+    <div class="card-body">
+        <h4 class="card-title">Smart Reorder</h4>
+        <p>Based on what you sold in the last 30 days.</p>
+        @if (Model.Count == 0)
+        {
+            <div class="empty-state"><i class="fa-solid fa-circle-check"></i>All products have enough stock.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead><tr><th>Product</th><th>Supplier</th><th class="num">In stock</th><th class="num">Sold per day</th><th>Will run out</th><th class="num">Order about</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>@item.ProductName</td>
+                                <td>@item.SupplierName</td>
+                                <td class="num">@item.StockQuantity.ToString("0.##")</td>
+                                <td class="num">@item.SoldPerDay.ToString("0.#")</td>
+                                <td>
+                                    @if (item.StockQuantity <= 0) { <span class="tag bad">Out of stock</span> }
+                                    else if (item.DaysLeft == null) { <span class="tag">Low stock, no recent sales</span> }
+                                    else if (item.DaysLeft < 1) { <span class="tag bad">Today</span> }
+                                    else { <span class="tag warn">In about @item.DaysLeft day(s)</span> }
+                                </td>
+                                <td class="num"><strong>@item.SuggestedQuantity.ToString("0")</strong></td>
+                                <td>
+                                    @if (canAdd) { <a asp-action="Create" asp-route-productId="@item.ProductId" asp-route-quantity="@item.SuggestedQuantity.ToString("0")" class="btn btn-sm btn-primary">Add stock</a> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

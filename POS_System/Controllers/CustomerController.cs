@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using POS_System.Helpers;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Models;
@@ -7,6 +9,7 @@ using X.PagedList.Extensions;
 
 namespace POS_System.Controllers
 {
+    [Authorize(Policy = "View")]
     public class CustomerController : Controller
     {
         private readonly ICustomerRepository _customer;
@@ -26,58 +29,62 @@ namespace POS_System.Controllers
             return View("Index",pageList);
         }
         [HttpGet]
+        [Authorize(Policy = "Create")]
         public IActionResult Create()
         {
             return View("Create");
         }
         [HttpPost]
+        [Authorize(Policy = "Create")]
         public async Task<IActionResult> Stores(Customer custmer)
         {
             if (!ModelState.IsValid)
             {
-                TempData["toastr-type"] = "wearning";
-                TempData["toastr-message"] = "Fail To Created...!";
+                this.ToastWarning("Please check the form and try again.");
                 return View("Create", custmer);
             }
             var cus = await _customer.addnew(custmer);
             if (cus)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Record Has Been Create successful...!";
-                return RedirectToAction("Index", cus);
+                this.ToastSuccess("The customer was added.");
+                return RedirectToAction("Index");
             }
             return View("Create");
         }
         [HttpGet]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Edit(int CustomerId)
         {
             var cus = await _customer.GetById(CustomerId);
+            if (cus == null) return NotFound();
             return View("Edit", cus);
         }
         [HttpPost]
+        [Authorize(Policy = "Update")]
         public async Task<IActionResult> Update(Customer customer)
         {
             if (!ModelState.IsValid)
             {
-                TempData["toastr-type"] = "wearning";
-                TempData["toastr-message"] = "Fail To Update...!";
+                this.ToastWarning("Please check the form and try again.");
                 return View("Edit", customer);
             }
             var cus = await _customer.update(customer);
             if (cus)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Record Has Been Update successful...!";
-                return RedirectToAction("Index", cus);
+                this.ToastSuccess("The customer was updated.");
+                return RedirectToAction("Index");
             }
             return View("Edit", customer);
         }
+        [Authorize(Policy = "Delete")]
         public async Task<IActionResult> Delete(int CustomerId)
         {
             var cus = await _customer.GetById(CustomerId);
+            if (cus == null) return NotFound();
             return View("Delete", cus);
         }
         [HttpPost]
+        [Authorize(Policy = "Delete")]
         public async Task<IActionResult> Destroy(Customer customer)
         {
             if (!ModelState.IsValid)
@@ -87,11 +94,11 @@ namespace POS_System.Controllers
             var cus = await _customer.delete(customer);
             if (cus)
             {
-                TempData["toastr-type"] = "success";
-                TempData["toastr-message"] = "The Record Has Been Delete successful...!";
-                return RedirectToAction("Index", cus);
+                this.ToastSuccess("The customer was deleted.");
+                return RedirectToAction("Index");
             }
-            return View("Delete", customer);
+            this.ToastWarning("This customer is used by other records, so it cannot be deleted.");
+            return RedirectToAction("Index");
         }
 
 

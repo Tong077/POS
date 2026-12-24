@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Models;
@@ -25,8 +25,15 @@ namespace POS_System.Service
 
         public async Task<bool> Delete(Supplier supplier)
         {
-            context.suppliers.Remove(supplier);
-            return await context.SaveChangesAsync() > 0;
+            try
+            {
+                context.suppliers.Remove(supplier);
+                return await context.SaveChangesAsync() > 0;
+            }
+            catch (DbUpdateException)
+            {
+                return false; // still used by other records
+            }
         }
 
         public async Task<IEnumerable<Supplier>> GetAll()

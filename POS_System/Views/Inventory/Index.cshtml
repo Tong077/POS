@@ -1,71 +1,44 @@
-﻿@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService AuthorizationService
 @model IEnumerable<POS_System.Models.Inventory>
-
 @{
     ViewData["Title"] = "Inventory";
-}
-@{
     var edit = await AuthorizationService.AuthorizeAsync(User, "Update");
-
-   
-
+    var create = await AuthorizationService.AuthorizeAsync(User, "Create");
 }
 <div class="card">
     <div class="card-body">
-        <h4 class="card-title">Inventory Information</h4>
-
-        @if (TempData["SuccessMessage"] != null)
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="card-title mb-0">Inventory</h4>
+            @if (create.Succeeded) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add stock</a> }
+        </div>
+        @if (!Model.Any())
         {
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                @TempData["SuccessMessage"]
-                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                    <span aria-hidden="true">×</span>
-                </button>
+            <div class="empty-state"><i class="fa-solid fa-warehouse"></i>No stock yet. Add a product first, then add its stock.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead><tr><th>Product</th><th class="num">In stock</th><th class="num">Cost each</th><th class="num">Total cost</th><th>Last change</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>@item.Product?.ProductName</td>
+                                <td class="num">@item.StockQuantity.ToString("0.##")</td>
+                                <td class="num">@MoneyHelper.Format(item.CostPrice, item.Currency)</td>
+                                <td class="num">@MoneyHelper.Format(item.TotalCost, item.Currency)</td>
+                                <td>@item.LastUpdated.ToString("dd MMM yyyy HH:mm")</td>
+                                <td class="text-nowrap">
+                                    <a asp-action="History" asp-route-productId="@item.ProductId" class="btn btn-sm btn-light">History</a>
+                                    @if (edit.Succeeded) { <a asp-action="Edit" asp-route-id="@item.ProductId" class="btn btn-sm btn-primary">Correct stock</a> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         }
-
-        <p>
-            @{
-                var result = await AuthorizationService.AuthorizeAsync(User, "Create");
-                if (result.Succeeded)
-                {
-                    <a asp-action="Create" class="btn btn-sm btn-success"><i class="fa-solid fa-plus"></i></a>
-                }
-            }
-        </p>
-
-        <table class="table table-bordered">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Product Name</th>
-                    <th>StockQuantity</th>
-                    <th>Currencies Type</th>
-                    <th>CostPrice</th>
-                    <th>TotalCost</th>
-                   <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in Model)
-                {
-                    <tr>
-                        <td>@item.InventoryId</td>
-                        <td>@item.Product!.ProductName</td>
-                        <td>@item.StockQuantity</td>
-                        <td>@item.Currency</td>
-                        <td>@item.CostPrice</td>
-                        <td>@item.TotalCost</td>
-                        <td>
-                            @if (edit.Succeeded)
-                            {
-                                <a asp-action="Edit" asp-route-id="@item.InventoryId" class="btn btn-sm btn-primary"><i class="fa-solid fa-pen-nib"></i></a>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
     </div>
 </div>

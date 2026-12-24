@@ -1,265 +1,251 @@
-﻿using Dapper;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
+using POS_System.Helpers;
 using POS_System.Models;
+using POS_System.Models.DTO;
 
 namespace POS_System.Service
 {
     public class InventoryService : IInventoryRepository
     {
-        private readonly DapperConnection dapper;
         private readonly EntityConntext entityConntext;
         private readonly ICurrencyRepository _currency;
-        public InventoryService(DapperConnection dapper, EntityConntext entityConntext, ICurrencyRepository currency)
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly ILogger<InventoryService> _logger;
+        private readonly PosSettings _settings;
+
+        public InventoryService(EntityConntext entityConntext, ICurrencyRepository currency, IHttpContextAccessor httpContextAccessor,
+            ILogger<InventoryService> logger, ISettingRepository settings)
         {
-            this.dapper = dapper;
             this.entityConntext = entityConntext;
             _currency = currency;
+            _httpContextAccessor = httpContextAccessor;
+            _logger = logger;
+            _settings = settings.Get();
+        }
+
+        private string? CurrentUserId => _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        private void AddMovement(int productId, string type, decimal quantity, decimal stockAfter, string? note)
+        {
+            entityConntext.StockMovements.Add(new StockMovement
+            {
+                ProductId = productId,
+                Type = type,
+                Quantity = quantity,
+                StockAfter = stockAfter,
+                Note = note,
+                UserId = CurrentUserId
+            });
         }
 
         public async Task<bool> Checkstock(int productId, decimal quantity)
         {
-            if (productId < 0 || quantity < 0)
-            {
-                return false;
-            }
-            var stock = await entityConntext.inventories
-                .Where(i => i.ProductId == productId)
-                .Select(i => i.StockQuantity)
-                .FirstOrDefaultAsync();
-            return stock >= quantity;
+            return quantity >= 0 && await GetStockQuantity(productId) >= quantity;
         }
 
-        public async Task<bool> DecreaseStock(int productId, decimal quantity)
+        // The check and the change happen in one SQL command, so two cashiers can never sell the same last item.
+        // Call this inside a transaction.
+        public async Task<bool> DecreaseStock(int productId, decimal quantity, string note)
         {
-            try
-            {
-                var inventory = await entityConntext.inventories.FirstOrDefaultAsync(x => x.ProductId == productId);
-                if (inventory == null)
-                    throw new KeyNotFoundException("Product not found in inventory.");
+            if (quantity <= 0) return false;
 
-                if (inventory.StockQuantity < quantity)
-                    throw new InvalidOperationException("Insufficient stock!");
+            var changed = await entityConntext.inventories
+                .Where(i => i.ProductId == productId && i.StockQuantity >= quantity)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(i => i.StockQuantity, i => i.StockQuantity - quantity)
+                    .SetProperty(i => i.TotalCost, i => (i.StockQuantity - quantity) * i.CostPrice)
+                    .SetProperty(i => i.LastUpdated, DateTime.Now));
+            if (changed == 0) return false;
 
-                inventory.StockQuantity -= quantity;
-                inventory.LastUpdated = DateTime.UtcNow;
-
-                return await entityConntext.SaveChangesAsync() > 0;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error: {ex.Message}");
-                return false;
-            }
+            AddMovement(productId, StockMovementType.Sale, -quantity, await GetStockQuantity(productId), note);
+            return true;
         }
 
+        public async Task RestoreStock(int productId, decimal quantity, string note)
+        {
+            var changed = await entityConntext.inventories
+                .Where(i => i.ProductId == productId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(i => i.StockQuantity, i => i.StockQuantity + quantity)
+                    .SetProperty(i => i.TotalCost, i => (i.StockQuantity + quantity) * i.CostPrice)
+                    .SetProperty(i => i.LastUpdated, DateTime.Now));
+            if (changed == 0) throw new InvalidOperationException("Product not found in inventory.");
 
+            AddMovement(productId, StockMovementType.Refund, quantity, await GetStockQuantity(productId), note);
+        }
 
         public async Task<IEnumerable<Inventory>> GetAll()
         {
-            var inventory = await entityConntext.inventories.AsQueryable()
-                  .Include(x => x.Product).ToListAsync();
-            return inventory;
+            return await entityConntext.inventories
+                .Include(x => x.Product)
+                .OrderBy(x => x.Product!.ProductName)
+                .ToListAsync();
         }
 
-        public async Task<Inventory> GetInventoryByIdAsync(int productId)
+        public async Task<Inventory?> GetInventoryByIdAsync(int productId)
         {
             return await entityConntext.inventories
+                .Include(x => x.Product)
                 .FirstOrDefaultAsync(x => x.ProductId == productId);
         }
 
-        // InventoryService.cs or Repository
         public async Task<decimal> GetStockQuantity(int productId)
         {
-            Console.WriteLine($"Fetching stock quantity for ProductId: {productId}");
-
-            var inventory = await entityConntext.inventories
-                .FirstOrDefaultAsync(x => x.ProductId == productId);
-
-            if (inventory == null)
-            {
-                Console.WriteLine($"No inventory record found for ProductId: {productId}");
-                return 0;
-            }
-
-            Console.WriteLine($"Stock Quantity Found: {inventory.StockQuantity}");
-            return inventory.StockQuantity;
+            return await entityConntext.inventories
+                .Where(x => x.ProductId == productId)
+                .Select(x => x.StockQuantity)
+                .FirstOrDefaultAsync();
         }
 
-        public async Task<(bool Success, decimal TotalCostPrice, string Currency)> IncreaseStock(List<(int ProductId, decimal Quantity, decimal CostPrice, string Currency, DateTime TransactionDate)> inventoryItems)
+        public async Task<(bool Success, string? Error)> IncreaseStock(List<(int ProductId, decimal Quantity, decimal CostPrice, string Currency, DateTime TransactionDate)> inventoryItems)
         {
             using var transaction = await entityConntext.Database.BeginTransactionAsync();
             try
             {
-                decimal combinedTotalCostPrice = 0;
-                string finalCurrency = null;
-
-                foreach (var item in inventoryItems)
+                foreach (var (productId, quantity, costPrice, currency, transactionDate) in inventoryItems)
                 {
-                    var (productId, quantity, costPrice, currency, transactionDate) = item;
-
-                    if (quantity <= 0) throw new ArgumentException("Quantity must be greater than zero.");
-                    if (costPrice < 0) throw new ArgumentException("Cost price cannot be negative.");
+                    if (quantity <= 0) throw new InvalidOperationException("Quantity must be greater than zero.");
+                    if (costPrice < 0) throw new InvalidOperationException("Cost price cannot be negative.");
 
                     var inventory = await entityConntext.inventories.FirstOrDefaultAsync(x => x.ProductId == productId);
-                    decimal totalCostPrice;
-
                     if (inventory == null)
                     {
-                        inventory = new Inventory
-                        {
-                            ProductId = productId,
-                            StockQuantity = quantity,
-                            CostPrice = costPrice,
-                            TotalCost = quantity * costPrice,
-                            Currency = currency,
-                            LastUpdated = transactionDate
-                        };
+                        inventory = new Inventory { ProductId = productId, Currency = currency, CostPrice = costPrice };
                         entityConntext.inventories.Add(inventory);
-                        totalCostPrice = inventory.TotalCost.Value;
-                        finalCurrency = currency;
-                    }
-                    else
-                    {
-                        string existingCurrency = inventory.Currency ?? currency;
-                        decimal costPriceInExistingCurrency = costPrice;
-
-                        if (currency != existingCurrency)
-                        {
-                            decimal exchangeRate = await _currency.GetExchangeRateAsync(currency, existingCurrency, transactionDate);
-                            costPriceInExistingCurrency = costPrice * exchangeRate;
-                        }
-
-                        decimal oldStock = inventory.StockQuantity;
-                        decimal oldCostPrice = inventory.CostPrice ?? 0;
-                        decimal newStock = oldStock + quantity;
-                        if (newStock <= 0) throw new ArgumentException("Total stock quantity cannot be zero or negative.");
-
-                        decimal newCostPrice = ((oldStock * oldCostPrice) + (quantity * costPriceInExistingCurrency)) / newStock;
-                        decimal oldTotalCost = oldStock * oldCostPrice;
-                        decimal newTotalCost = quantity * costPriceInExistingCurrency;
-                        totalCostPrice = oldTotalCost + newTotalCost;
-
-                        inventory.StockQuantity = newStock;
-                        inventory.CostPrice = Math.Round(newCostPrice, 2);
-                        inventory.TotalCost = Math.Round(totalCostPrice, 2);
-                        inventory.Currency = existingCurrency;
-                        inventory.LastUpdated = transactionDate;
-
-                        finalCurrency = existingCurrency;
                     }
 
-                    combinedTotalCostPrice += totalCostPrice;
-                    if (finalCurrency == null) finalCurrency = inventory.Currency;
-                    else if (finalCurrency != inventory.Currency) throw new InvalidOperationException("All items must use the same currency for combined total.");
+                    inventory.Currency ??= currency;
+                    var newCost = costPrice;
+                    if (currency != inventory.Currency)
+                        newCost = costPrice * await _currency.GetExchangeRateAsync(currency, inventory.Currency, transactionDate);
+
+                    // Weighted average cost
+                    var oldTotal = inventory.StockQuantity * (inventory.CostPrice ?? 0);
+                    inventory.StockQuantity += quantity;
+                    inventory.CostPrice = Math.Round((oldTotal + quantity * newCost) / inventory.StockQuantity, 4);
+                    inventory.TotalCost = Math.Round(inventory.StockQuantity * inventory.CostPrice.Value, 2);
+                    inventory.LastUpdated = transactionDate;
+
+                    AddMovement(productId, StockMovementType.StockIn, quantity, inventory.StockQuantity, $"Cost {MoneyHelper.Format(costPrice, currency)} each");
+                    await entityConntext.SaveChangesAsync();
                 }
 
-                await entityConntext.SaveChangesAsync();
                 await transaction.CommitAsync();
-                return (true, combinedTotalCostPrice, finalCurrency);
+                return (true, null);
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
                 await transaction.RollbackAsync();
-                Console.WriteLine($"Error: {ex.Message}");
-                return (false, 0, inventoryItems.FirstOrDefault().Currency ?? "USD");
+                return (false, ex.Message);
+            }
+            catch (DbUpdateException ex)
+            {
+                await transaction.RollbackAsync();
+                _logger.LogWarning(ex, "Could not add stock");
+                return (false, "Stock was changed by someone else. Please try again.");
             }
         }
-
-        // Single-item overload (optional)
-        public async Task<(bool Success, decimal TotalCostPrice, string Currency)> IncreaseStock(int productId, decimal quantity, decimal costPrice, string currency)
-        {
-            var inventoryItems = new List<(int ProductId, decimal Quantity, decimal CostPrice, string Currency, DateTime TransactionDate)>
-            {
-                (productId, quantity, costPrice, currency, DateTime.UtcNow)
-            };
-            return await IncreaseStock(inventoryItems);
-        }
-
 
         public async Task<bool> IsLowStock(int productId, decimal threshold)
         {
-            var stock = await GetStockQuantity(productId);
-            return stock <= threshold;
+            return await GetStockQuantity(productId) <= threshold;
         }
 
-        public async Task<(bool Success, decimal TotalCostPrice, string Currency)> UpdateInventoryAsync(int productId, decimal newStockQuantity, decimal newCostPrice, string newCurrency)
+        // Correct the stock after counting. To add bought items use IncreaseStock.
+        public async Task<(bool Success, string? Error)> UpdateInventoryAsync(int productId, decimal newStockQuantity, decimal newCostPrice, string newCurrency, byte[]? rowVersion, string? note)
         {
-            using var transaction = await entityConntext.Database.BeginTransactionAsync();
+            if (newStockQuantity < 0) return (false, "Stock quantity cannot be negative.");
+            if (newCostPrice < 0) return (false, "Cost price cannot be negative.");
+            if (!MoneyHelper.IsValidCurrency(newCurrency)) return (false, "Currency must be USD or KHR.");
+
+            var inventory = await entityConntext.inventories.FirstOrDefaultAsync(x => x.ProductId == productId);
+            if (inventory == null) return (false, "Product not found in inventory.");
+            if (rowVersion != null)
+                entityConntext.Entry(inventory).Property(x => x.RowVersion).OriginalValue = rowVersion;
+
+            var difference = newStockQuantity - inventory.StockQuantity;
+            inventory.StockQuantity = newStockQuantity;
+            inventory.CostPrice = Math.Round(newCostPrice, 4);
+            inventory.Currency = newCurrency;
+            inventory.TotalCost = Math.Round(newStockQuantity * newCostPrice, 2);
+            inventory.LastUpdated = DateTime.Now;
+            if (difference != 0)
+                AddMovement(productId, StockMovementType.Adjustment, difference, newStockQuantity, string.IsNullOrWhiteSpace(note) ? "Stock count" : note.Trim());
+
             try
             {
-                var existingInventory = await GetInventoryByIdAsync(productId);
-                if (existingInventory == null)
-                {
-                    throw new KeyNotFoundException("Product not found in inventory.");
-                }
-
-               
-                if (newStockQuantity < 0)
-                {
-                    throw new ArgumentException("Stock quantity cannot be negative.");
-                }
-                if (newCostPrice < 0)
-                {
-                    throw new ArgumentException("Cost price cannot be negative.");
-                }
-                if (newCurrency != "USD" && newCurrency != "KHR")
-                {
-                    throw new ArgumentException("Currency must be either 'USD' or 'KHR'.");
-                }
-
-                // Get the old stock quantity and old cost price
-                decimal oldStockQuantity = existingInventory.StockQuantity;
-                decimal oldCostPrice = existingInventory.CostPrice ?? 0;
-
-                // Calculate the new stock quantity (the difference)
-                decimal quantityDifference = newStockQuantity - oldStockQuantity;
-
-                if (quantityDifference > 0 && newCostPrice != oldCostPrice)
-                {
-                    // Weighted Average Cost Calculation
-                    decimal totalOldCost = oldStockQuantity * oldCostPrice;
-                    decimal totalNewCost = quantityDifference * newCostPrice;
-
-                    decimal combinedQuantity = oldStockQuantity + quantityDifference;
-                    decimal averageCost = Math.Round((totalOldCost + totalNewCost) / combinedQuantity, 2);
-
-                    existingInventory.StockQuantity = combinedQuantity;
-                    existingInventory.CostPrice = averageCost;
-                    existingInventory.TotalCost = Math.Round(combinedQuantity * averageCost, 2);
-                    existingInventory.Currency = newCurrency;
-                    existingInventory.LastUpdated = DateTime.UtcNow;
-
-                    await entityConntext.SaveChangesAsync();
-                    await transaction.CommitAsync();
-
-                    return (true, existingInventory.TotalCost.Value, newCurrency);
-                }
-
-                else
-                {
-                    // If no stock change, update cost and currency directly
-                    existingInventory.CostPrice = Math.Round(newCostPrice, 2);
-                    existingInventory.Currency = newCurrency;
-                    existingInventory.TotalCost = Math.Round(newStockQuantity * newCostPrice, 2);
-                    existingInventory.LastUpdated = DateTime.UtcNow;
-
-                    await entityConntext.SaveChangesAsync();
-                    await transaction.CommitAsync();
-                    return (true, existingInventory.TotalCost.Value, newCurrency);
-                }
+                await entityConntext.SaveChangesAsync();
+                return (true, null);
             }
-            catch (Exception ex)
+            catch (DbUpdateConcurrencyException)
             {
-                // Rollback the transaction in case of an error
-                await transaction.RollbackAsync();
-                Console.WriteLine($"Error: {ex.Message}");
-
-                // Log or rethrow the exception if necessary for further processing
-                return (false, 0, "USD"); // Default currency in case of error
+                return (false, "Stock changed while you were editing (maybe a sale). Please open the page again.");
             }
         }
 
+        public async Task<List<StockMovement>> GetMovementsAsync(int? productId, int take = 200)
+        {
+            return await entityConntext.StockMovements
+                .AsNoTracking()
+                .Include(m => m.Product)
+                .Where(m => productId == null || m.ProductId == productId)
+                .OrderByDescending(m => m.StockMovementId)
+                .Take(take)
+                .ToListAsync();
+        }
 
+        // Looks at the last 30 days of sales to guess when each product will run out
+        public async Task<List<ReorderSuggestion>> GetReorderSuggestionsAsync()
+        {
+            var now = DateTime.Now;
+            var from = now.AddDays(-30);
+
+            var sold = await entityConntext.saleDetails
+                .Where(d => d.ProductID != null && d.Sale!.Status == SaleStatus.Completed && d.Sale.SaleDate >= from)
+                .GroupBy(d => d.ProductID!.Value)
+                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity ?? 0), First = g.Min(x => x.Sale!.SaleDate) })
+                .ToDictionaryAsync(x => x.ProductId);
+
+            var products = await entityConntext.products
+                .Where(p => p.IsActive)
+                .Select(p => new
+                {
+                    p.ProductId, p.ProductName, p.Image,
+                    SupplierName = p.Supplier != null ? p.Supplier.SupplierName : null,
+                    Stock = p.Inventory != null ? p.Inventory.StockQuantity : 0
+                })
+                .ToListAsync();
+
+            var result = new List<ReorderSuggestion>();
+            foreach (var p in products)
+            {
+                decimal perDay = 0;
+                if (sold.TryGetValue(p.ProductId, out var s))
+                {
+                    // Use at least 7 days so one busy day does not give a crazy number
+                    var days = Math.Clamp((decimal)Math.Ceiling((now - s.First).TotalDays), 7, 30);
+                    perDay = s.Quantity / days;
+                }
+
+                decimal? daysLeft = perDay > 0 ? Math.Floor(p.Stock / perDay) : null;
+                if (p.Stock > _settings.LowStockLevel && (daysLeft == null || daysLeft > _settings.ReorderWhenDaysLeft)) continue;
+
+                var target = Math.Max(perDay * _settings.ReorderCoverDays, _settings.LowStockLevel * 2);
+                result.Add(new ReorderSuggestion
+                {
+                    ProductId = p.ProductId,
+                    ProductName = p.ProductName ?? "Unknown product",
+                    Image = p.Image,
+                    SupplierName = p.SupplierName,
+                    StockQuantity = p.Stock,
+                    SoldPerDay = Math.Round(perDay, 1),
+                    DaysLeft = daysLeft,
+                    SuggestedQuantity = Math.Max(1, Math.Ceiling(target - p.Stock))
+                });
+            }
+            return result.OrderBy(r => r.StockQuantity > 0).ThenBy(r => r.DaysLeft ?? 999).ThenBy(r => r.StockQuantity).ToList();
+        }
     }
 }

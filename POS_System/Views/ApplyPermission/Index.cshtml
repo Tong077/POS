@@ -1,4 +1,4 @@
-﻿@model IEnumerable<POS_System.Models.DTO.RolePermissionDto>
+@model IEnumerable<POS_System.Models.DTO.RolePermissionDto>
 @{
     ViewData["Title"] = "Permission";
 }
@@ -6,9 +6,7 @@
     <div class="card-body">
         <h4 class="card-title">Permission Information</h4>
         <p>
-            <a asp-action="Create" class="btn btn-sm btn-success">
-                <i class="fa-solid fa-plus"></i>
-            </a>
+            <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add new</a>
         </p>
         <div class="table-responsive">
             <table class="table table-bordered">
@@ -29,9 +27,9 @@
                             <td>@item.PermissionName</td>
                             <td>
                                 <a class="btn btn-sm btn-primary" asp-controller="ApplyPermission" asp-action="Edit" asp-route-id="@item.RolePermissionId">
-                                    <i class="fa-solid fa-pen-nib"></i>
+                                    <i class="fa-solid fa-pen"></i>
                                 </a>
-                                <a class="btn btn-sm btn-danger" asp-controller="ApplyPermission" asp-action="Delete" asp-route-id="@item.RolePermissionId">
+                                <a class="btn btn-sm btn-light" asp-controller="ApplyPermission" asp-action="Delete" asp-route-id="@item.RolePermissionId">
                                     <i class="fa-solid fa-trash"></i>
                                 </a>
                             </td>
