@@ -1,0 +1,10 @@
+@inject POS_System.Service.ISettingRepository Setting
+@{ var shop = Setting.Get(); }
+<footer class="footer">
+    <div><strong>@shop.ShopName</strong><span>&copy; @DateTime.Now.Year All rights reserved.</span></div>
+    <div>
+        @if (!string.IsNullOrEmpty(shop.Address)) { <span><i class="fa-solid fa-location-dot"></i>@shop.Address</span> }
+        @if (!string.IsNullOrEmpty(shop.Phone)) { <a href="tel:@shop.Phone"><i class="fa-solid fa-phone"></i>@shop.Phone</a> }
+        <span>Developed by Tong</span>
+    </div>
+</footer>

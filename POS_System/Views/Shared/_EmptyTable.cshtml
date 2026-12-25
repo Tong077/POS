@@ -1,0 +1,11 @@
+@* Text for a table without rows. Usage: <partial name="_EmptyTable" model='("fa-box-open", "No products yet.")' /> *@
+@model (string Icon, string Text)
+@{ var search = Context.Request.GetSearch(); }
+@if (search != "")
+{
+    <div class="empty-state"><i class="fa-solid fa-magnifying-glass"></i>Nothing found for "@search".</div>
+}
+else
+{
+    <div class="empty-state"><i class="fa-solid @Model.Icon"></i>@Model.Text</div>
+}

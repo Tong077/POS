@@ -1,52 +1,30 @@
 @model POS_System.Models.DTO.EditUserDTO
-@{
-    ViewData["Title"] = "User";
- 
-}
+@{ ViewData["Title"] = "Edit User"; }
 <div class="card">
-
     <div class="card-body">
-
-        <h4 class="card-titel">Update User</h4>
+        <h4 class="card-title">Edit user</h4>
         <form asp-controller="Account" asp-action="Update" method="post" enctype="multipart/form-data">
             <input type="hidden" asp-for="Id" />
-
-            <div class="form-group">
-                <label asp-for="DisplayUsername">Username</label>
-                <input asp-for="DisplayUsername" class="form-control" />
-                <span asp-validation-for="DisplayUsername" class="text-danger"></span>
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label asp-for="DisplayUsername">Name <span class="required-star" style="color:red">*</span></label>
+                    <input asp-for="DisplayUsername" class="form-control" required />
+                    <span asp-validation-for="DisplayUsername" class="text-danger"></span>
+                </div>
+                <div class="form-group col-md-6">
+                    <label asp-for="Email">Email (used to log in) <span class="required-star" style="color:red">*</span></label>
+                    <input asp-for="Email" type="email" class="form-control" required />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+                <div class="form-group col-md-6">
+                    <label asp-for="SelectedRole">Role <span class="required-star" style="color:red">*</span></label>
+                    <select asp-for="SelectedRole" asp-items="ViewBag.Roles" class="form-control" required></select>
+                    <span asp-validation-for="SelectedRole" class="text-danger"></span>
+                </div>
             </div>
-
-            <div class="form-group">
-                <label asp-for="Email">Email</label>
-                <input asp-for="Email" class="form-control" />
-                <span asp-validation-for="Email" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="SelectedRole">Role</label>
-                <select asp-for="SelectedRole" asp-items="ViewBag.Roles" class="form-control"></select>
-                <span asp-validation-for="SelectedRole" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label>Profile Image</label>
-                @if (!string.IsNullOrEmpty(Model.CurrentImagePath))
-                {
-                    <div>
-                        <img src="@Model.CurrentImagePath" alt="Profile Image" class="image-preview" />
-                    </div>
-                }
-                <input type="file" asp-for="Image" class="form-control-file mt-1" accept="image/*" />
-                @if (!string.IsNullOrEmpty(Model.CurrentImagePath)) { <div class="custom-control custom-checkbox mt-2"><input asp-for="RemoveImage" class="custom-control-input" /><label asp-for="RemoveImage" class="custom-control-label">Remove this picture</label></div> }
-                <span asp-validation-for="Image" class="text-danger"></span>
-            </div>
-
-           <div class="float-right">
-                <button type="submit" class="btn btn-sm btn-success">Save Changes</button>
-                <a asp-action="Index" class="btn  btn-sm btn-light">Cancel</a>
-           </div>
+            <partial name="_UserImage" model="Model.CurrentImagePath" />
+            <partial name="_FormButtons" model='("Save user", false)' />
         </form>
     </div>
 </div>
-

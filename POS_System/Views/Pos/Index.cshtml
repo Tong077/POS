@@ -1,9 +1,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using POS_System.Models
-@using X.PagedList
-@using X.PagedList.Mvc.Core
 @inject IAuthorizationService AuthorizationService
-@model IPagedList<Sale>
+@model X.PagedList.IPagedList<Sale>
 @{
     ViewData["Title"] = "Sales";
     var canSell = (await AuthorizationService.AuthorizeAsync(User, "Create")).Succeeded;
@@ -11,65 +9,63 @@
 }
 <div class="card">
     <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h4 class="card-title mb-0">Sales</h4>
+        <div class="table-head">
+            <h4 class="card-title">Sales</h4>
             @if (canSell)
             {
                 <a asp-action="pos" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New sale</a>
             }
         </div>
-        @if (Model.Count == 0)
-        {
-            <div class="empty-state"><i class="fa-solid fa-receipt"></i>No sales yet.</div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table table-bordered">
-                    <thead>
-                        <tr><th>#</th><th>Date</th><th>Items</th><th>Customer</th><th>Cashier</th><th>Payment</th><th class="num">Total</th><th>Status</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var sale in Model)
-                        {
-                            <tr>
-                                <td>@sale.SaleID</td>
-                                <td>@sale.SaleDate.ToString("dd MMM yyyy HH:mm")</td>
-                                <td>@string.Join(", ", sale.SaleDetails!.Select(d => $"{d.Product?.ProductName} x{d.Quantity:0.##}"))</td>
-                                <td>@(sale.Customer?.CustomerName ?? "Walk-in")</td>
-                                <td>@sale.ApplicationUser?.DisplayUsername</td>
-                                <td>@sale.PaymentMethod</td>
-                                <td class="num">@MoneyHelper.Format(sale.TotalAmount, sale.Currency)</td>
-                                <td>
-                                    @if (sale.Status == SaleStatus.Refunded)
-                                    {
-                                        <span class="tag bad" title="@sale.RefundReason">Refunded</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="tag good">Completed</span>
-                                    }
-                                </td>
-                                <td class="text-nowrap">
-                                    <a asp-action="Receipt" asp-route-id="@sale.SaleID" target="_blank" class="btn btn-sm btn-light">Receipt</a>
-                                    @if (canRefund && sale.Status == SaleStatus.Completed)
-                                    {
-                                        <button type="button" class="btn btn-sm btn-light" data-toggle="modal" data-target="#refundModal"
-                                                data-id="@sale.SaleID" data-total="@MoneyHelper.Format(sale.TotalAmount, sale.Currency)">Refund</button>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            @Html.PagedListPager(Model, page => Url.Action("Index", new { page }), new PagedListRenderOptions
+        <partial name="_TableSearch" model="Model" />
+        <div data-list>
+            @if (Model.Count == 0)
             {
-                MaximumPageNumbersToDisplay = 5,
-                LiElementClasses = new[] { "page-item" },
-                PageClasses = new[] { "page-link" }
-            })
-        }
+                <partial name="_EmptyTable" model='("fa-receipt", "No sales yet.")' />
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr><th>#</th><th>Date</th><th>Items</th><th>Customer</th><th>Cashier</th><th>Payment</th><th class="num">Total</th><th>Status</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var sale in Model)
+                            {
+                                <tr>
+                                    <td>@sale.SaleID</td>
+                                    <td>@sale.SaleDate.ToString("dd MMM yyyy HH:mm")</td>
+                                    <td>@string.Join(", ", sale.SaleDetails!.Select(d => $"{d.Product?.ProductName} x{d.Quantity:0.##}"))</td>
+                                    <td>@(sale.Customer?.CustomerName ?? "Walk-in")</td>
+                                    <td>@sale.ApplicationUser?.DisplayUsername</td>
+                                    <td>@sale.PaymentMethod</td>
+                                    <td class="num">@MoneyHelper.Format(sale.TotalAmount, sale.Currency)</td>
+                                    <td>
+                                        @if (sale.Status == SaleStatus.Refunded)
+                                        {
+                                            <span class="tag bad" title="@sale.RefundReason">Refunded</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="tag good">Completed</span>
+                                        }
+                                    </td>
+                                    <td class="row-actions">
+                                        <a asp-action="Receipt" asp-route-id="@sale.SaleID" target="_blank" class="btn btn-sm btn-light">Receipt</a>
+                                        @if (canRefund && sale.Status == SaleStatus.Completed)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-light" data-toggle="modal" data-target="#refundModal"
+                                                    data-id="@sale.SaleID" data-total="@MoneyHelper.Format(sale.TotalAmount, sale.Currency)">Refund</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Pager" model="Model" />
+            }
+        </div>
     </div>
 </div>
 

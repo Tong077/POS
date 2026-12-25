@@ -1,42 +1,42 @@
-@model IEnumerable<POS_System.Models.ApplicationRole>
+@model X.PagedList.IPagedList<POS_System.Models.ApplicationRole>
 @{
     ViewData["Title"] = "Roles";
 }
 <div class="card">
     <div class="card-body">
-        <div class="card-title">
-            <h4>Roles</h4>
+        <div class="table-head">
+            <h4 class="card-title">Roles</h4>
+            <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add role</a>
         </div>
-        <p>
-            <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add new</a>
-        </p>
-        <div class="table-responsive">
-            <table class="table table-bordered">
-                <thead>
-                    <tr>
-                       
-                        <th>RoleName</th>
-                        <th>Description</th>
-                        <th>IsActive</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var item in Model)
-                    {
-                        <tr>
-                           
-                            <td>@Html.DisplayFor(role => item.RoleName)</td>
-                            <td>@Html.DisplayFor(role => item.Description)</td>
-                            <td>@Html.DisplayFor(role => item.IsActive)</td>
-                            <td>
-                                <a class="mr-2 btn btn-sm btn-primary" asp-controller="Roles" asp-action="Edit" asp-route-id="@item.RoleId"><i class="fa-solid fa-pen"></i></a>
-                                <a asp-controller="Roles" class="btn btn-sm btn-light" asp-action="Delete" asp-route-id="@item.RoleId"><i class="fa-solid fa-trash"></i></a>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        <partial name="_TableSearch" model="Model" />
+        <div data-list>
+            @if (Model.Count == 0)
+            {
+                <partial name="_EmptyTable" model='("fa-id-badge", "No roles yet.")' />
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Role</th><th>Description</th><th>Status</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td><strong>@item.RoleName</strong></td>
+                                    <td>@item.Description</td>
+                                    <td><span class="tag @(item.IsActive ? "good" : "")">@(item.IsActive ? "On" : "Off")</span></td>
+                                    <td class="row-actions">
+                                        <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-id="@item.RoleId" aria-label="Edit @item.RoleName" title="Edit"><i class="fa-solid fa-pen"></i></a>
+                                        <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-id="@item.RoleId" aria-label="Delete @item.RoleName" title="Delete"><i class="fa-solid fa-trash"></i></a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Pager" model="Model" />
+            }
         </div>
     </div>
 </div>

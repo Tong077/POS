@@ -1,3 +1,4 @@
+using X.PagedList;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
@@ -185,15 +186,15 @@ namespace POS_System.Service
             }
         }
 
-        public async Task<List<StockMovement>> GetMovementsAsync(int? productId, int take = 200)
+        public async Task<IPagedList<StockMovement>> GetMovementsAsync(int? productId, string search, int page, int pageSize)
         {
             return await entityConntext.StockMovements
                 .AsNoTracking()
                 .Include(m => m.Product)
                 .Where(m => productId == null || m.ProductId == productId)
+                .Where(m => search == "" || m.Product!.ProductName!.Contains(search) || m.Type.Contains(search) || m.Note!.Contains(search))
                 .OrderByDescending(m => m.StockMovementId)
-                .Take(take)
-                .ToListAsync();
+                .ToPageAsync(page, pageSize);
         }
 
         // Looks at the last 30 days of sales to guess when each product will run out

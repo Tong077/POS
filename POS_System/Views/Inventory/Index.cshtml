@@ -1,6 +1,6 @@
 @using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService AuthorizationService
-@model IEnumerable<POS_System.Models.Inventory>
+@model X.PagedList.IPagedList<POS_System.Models.Inventory>
 @{
     ViewData["Title"] = "Inventory";
     var edit = await AuthorizationService.AuthorizeAsync(User, "Update");
@@ -8,37 +8,41 @@
 }
 <div class="card">
     <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h4 class="card-title mb-0">Inventory</h4>
+        <div class="table-head">
+            <h4 class="card-title">Inventory</h4>
             @if (create.Succeeded) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add stock</a> }
         </div>
-        @if (!Model.Any())
-        {
-            <div class="empty-state"><i class="fa-solid fa-warehouse"></i>No stock yet. Add a product first, then add its stock.</div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table table-bordered">
-                    <thead><tr><th>Product</th><th class="num">In stock</th><th class="num">Cost each</th><th class="num">Total cost</th><th>Last change</th><th></th></tr></thead>
-                    <tbody>
-                        @foreach (var item in Model)
-                        {
-                            <tr>
-                                <td>@item.Product?.ProductName</td>
-                                <td class="num">@item.StockQuantity.ToString("0.##")</td>
-                                <td class="num">@MoneyHelper.Format(item.CostPrice, item.Currency)</td>
-                                <td class="num">@MoneyHelper.Format(item.TotalCost, item.Currency)</td>
-                                <td>@item.LastUpdated.ToString("dd MMM yyyy HH:mm")</td>
-                                <td class="text-nowrap">
-                                    <a asp-action="History" asp-route-productId="@item.ProductId" class="btn btn-sm btn-light">History</a>
-                                    @if (edit.Succeeded) { <a asp-action="Edit" asp-route-id="@item.ProductId" class="btn btn-sm btn-primary">Correct stock</a> }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
+        <partial name="_TableSearch" model="Model" />
+        <div data-list>
+            @if (Model.Count == 0)
+            {
+                <partial name="_EmptyTable" model='("fa-warehouse", "No stock yet. Add a product first, then add its stock.")' />
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Product</th><th class="num">In stock</th><th class="num">Cost each</th><th class="num">Total cost</th><th>Last change</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td>@item.Product?.ProductName</td>
+                                    <td class="num">@item.StockQuantity.ToString("0.##")</td>
+                                    <td class="num">@MoneyHelper.Format(item.CostPrice, item.Currency)</td>
+                                    <td class="num">@MoneyHelper.Format(item.TotalCost, item.Currency)</td>
+                                    <td>@item.LastUpdated.ToString("dd MMM yyyy HH:mm")</td>
+                                    <td class="row-actions">
+                                        <a asp-action="History" asp-route-productId="@item.ProductId" class="btn btn-sm btn-light">History</a>
+                                        @if (edit.Succeeded) { <a asp-action="Edit" asp-route-id="@item.ProductId" class="btn btn-sm btn-primary">Correct stock</a> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Pager" model="Model" />
+            }
+        </div>
     </div>
 </div>

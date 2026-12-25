@@ -1,4 +1,4 @@
-@model List<POS_System.Models.CashShift>
+@model X.PagedList.IPagedList<POS_System.Models.CashShift>
 @{
     ViewData["Title"] = "Cashier Shift";
     var open = (POS_System.Models.CashShift?)ViewBag.OpenShift;
@@ -40,32 +40,36 @@
 <div class="card">
     <div class="card-body">
         <h4 class="card-title">Closed shifts</h4>
-        @if (Model.Count == 0)
-        {
-            <div class="empty-state"><i class="fa-solid fa-clock"></i>No closed shifts yet.</div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table table-bordered">
-                    <thead><tr><th>Cashier</th><th>Opened</th><th>Closed</th><th class="num">Counted $</th><th class="num">Difference $</th><th class="num">Counted ៛</th><th class="num">Difference ៛</th><th>Note</th></tr></thead>
-                    <tbody>
-                        @foreach (var s in Model)
-                        {
-                            <tr>
-                                <td>@s.CashierName</td>
-                                <td>@s.OpenedAt.ToString("dd MMM HH:mm")</td>
-                                <td>@s.ClosedAt?.ToString("dd MMM HH:mm")</td>
-                                <td class="num">@MoneyHelper.Format(s.CountedUSD, "USD")</td>
-                                <td class="num"><span class="tag @(s.CountedUSD == s.ExpectedUSD ? "good" : "bad")">@Diff(s.CountedUSD, s.ExpectedUSD, "USD")</span></td>
-                                <td class="num">@MoneyHelper.Format(s.CountedKHR, "KHR")</td>
-                                <td class="num"><span class="tag @(s.CountedKHR == s.ExpectedKHR ? "good" : "bad")">@Diff(s.CountedKHR, s.ExpectedKHR, "KHR")</span></td>
-                                <td>@s.Note</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
+        <partial name="_TableSearch" model="Model" />
+        <div data-list>
+            @if (Model.Count == 0)
+            {
+                <partial name="_EmptyTable" model='("fa-clock", "No closed shifts yet.")' />
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Cashier</th><th>Opened</th><th>Closed</th><th class="num">Counted $</th><th class="num">Difference $</th><th class="num">Counted ៛</th><th class="num">Difference ៛</th><th>Note</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in Model)
+                            {
+                                <tr>
+                                    <td>@s.CashierName</td>
+                                    <td>@s.OpenedAt.ToString("dd MMM HH:mm")</td>
+                                    <td>@s.ClosedAt?.ToString("dd MMM HH:mm")</td>
+                                    <td class="num">@MoneyHelper.Format(s.CountedUSD, "USD")</td>
+                                    <td class="num"><span class="tag @(s.CountedUSD == s.ExpectedUSD ? "good" : "bad")">@Diff(s.CountedUSD, s.ExpectedUSD, "USD")</span></td>
+                                    <td class="num">@MoneyHelper.Format(s.CountedKHR, "KHR")</td>
+                                    <td class="num"><span class="tag @(s.CountedKHR == s.ExpectedKHR ? "good" : "bad")">@Diff(s.CountedKHR, s.ExpectedKHR, "KHR")</span></td>
+                                    <td>@s.Note</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Pager" model="Model" />
+            }
+        </div>
     </div>
 </div>

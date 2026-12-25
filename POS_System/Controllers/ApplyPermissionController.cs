@@ -1,12 +1,9 @@
-using POS_System.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
-using POS_System.Models;
+using POS_System.Helpers;
 using POS_System.Service;
-using System.Threading.Tasks;
 
 namespace POS_System.Controllers
 {
@@ -24,109 +21,26 @@ namespace POS_System.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var permissions = await _permissionRepository.GetAllAsync();
-            return View(permissions);
+            var users = await _permissionRepository.GetUsersAsync();
+            return View(this.ToPage(users, u => $"{u.Name} {string.Join(" ", u.PermissionNames)}"));
         }
 
+        // id = the user. All permissions of one user are in one form
         [HttpGet]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Edit(string id)
         {
-
-            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername");
-            ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name");
-            return View(new RolePermission());
+            var user = (await _permissionRepository.GetUsersAsync()).FirstOrDefault(u => u.UserID == id);
+            if (user == null) return NotFound();
+            ViewBag.Permissions = await _context.Permissions.OrderBy(p => p.PermissionId).ToListAsync();
+            return View(user);
         }
 
         [HttpPost]
-        public async Task<IActionResult> Store(RolePermission model)
+        public async Task<IActionResult> Edit(string id, List<int> permissionIds)
         {
-
-
-            if (ModelState.IsValid)
-            {
-                var result = await _permissionRepository.AddPermissionAsync(model.UserID, model.PermissionId);
-                if (result)
-                {
-                    this.ToastSuccess("The permission was given to the user.");
-                    return RedirectToAction("Index");
-                }
-                ModelState.AddModelError("", "This user already has this permission.");
-            }
-
-            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername");
-            ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name");
-            return View("Create", model);
-        }
-
-        [HttpGet]
-
-        public async Task<IActionResult> Edit(int id)
-        {
-            var rolePermission = await _permissionRepository.GetByIdAsync(id);
-            if (rolePermission == null)
-            {
-                return NotFound();
-            }
-
-            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername", rolePermission.UserID);
-            ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name", rolePermission.PermissionId);
-            return View(rolePermission);
-        }
-
-        [HttpPost]
-
-        public async Task<IActionResult> Edit(int id, RolePermission model)
-        {
-            if (ModelState.IsValid)
-            {
-                var result = await _permissionRepository.EditAsync(id, model.UserID, model.PermissionId);
-                if (result)
-                {
-                    this.ToastSuccess("The permission was updated.");
-                    return RedirectToAction("Index");
-                }
-                this.ToastError("Failed to update permission ...!");
-            }
-
-            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername", model.UserID);
-            ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name", model.PermissionId);
-            return View(model);
-        }
-
-        [HttpGet]
-
-        public async Task<IActionResult> Delete(int id)
-        {
-
-            var rolePermission = await _permissionRepository.GetByIdAsync(id);
-            if (rolePermission == null)
-            {
-                return NotFound();
-            }
-
-            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername", rolePermission.UserID);
-            ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name", rolePermission.PermissionId);
-            return View(rolePermission);
-        }
-
-        [HttpPost]
-
-        public async Task<IActionResult> Delete(int id, RolePermission model)
-        {
-            if (ModelState.IsValid)
-            {
-                var result = await _permissionRepository.DeleteAsync(id, model.UserID, model.PermissionId);
-                if (result)
-                {
-                    this.ToastSuccess("The permission was removed.");
-                    return RedirectToAction("Index");
-                }
-                this.ToastError("The permission was not removed.");
-            }
-
-            ViewBag.Users = new SelectList(_context.Set<ApplicationUser>(), "Id", "DisplayUsername", model.UserID);
-            ViewBag.Permissions = new SelectList(_context.Permissions, "PermissionId", "Name", model.PermissionId);
-            return View(model);
+            if (await _permissionRepository.SetPermissionsAsync(id, permissionIds)) this.ToastSuccess("The permissions were saved.");
+            else this.ToastError("The user was not found.");
+            return RedirectToAction("Index");
         }
     }
 }

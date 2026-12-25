@@ -17,7 +17,7 @@ namespace POS_System.Controllers
         public async Task<IActionResult> Index()
         {
             var categories = await _categoryRepository.GetAll();
-            return  View("Index", categories);
+            return View("Index", this.ToPage(categories.OrderBy(c => c.CategoryId), c => $"{c.CategoryName} {c.Description}"));
         }
 
         [HttpGet]

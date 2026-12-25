@@ -29,7 +29,8 @@ namespace POS_System.Controllers
         public async Task<IActionResult> Index()
         {
             ViewBag.OpenShift = await _shift.GetOpenShiftAsync(UserId);
-            return View("Index", await _shift.GetAllAsync(User.IsInRole("Admin") ? null : UserId));
+            var shifts = await _shift.GetAllAsync(User.IsInRole("Admin") ? null : UserId);
+            return View("Index", this.ToPage(shifts, s => $"{s.CashierName} {s.Note} {s.OpenedAt:dd MMM yyyy}"));
         }
 
         [HttpPost]

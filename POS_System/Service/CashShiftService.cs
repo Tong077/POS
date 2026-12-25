@@ -25,7 +25,6 @@ namespace POS_System.Service
             return await _context.CashShifts.AsNoTracking()
                 .Where(s => s.ClosedAt != null && (userId == null || s.UserId == userId))
                 .OrderByDescending(s => s.CashShiftId)
-                .Take(100)
                 .ToListAsync();
         }
 

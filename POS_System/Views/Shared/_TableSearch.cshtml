@@ -1,0 +1,14 @@
+@* Search box above a table. Usage: <partial name="_TableSearch" model="Model" /> *@
+@model X.PagedList.IPagedList
+@{ var search = Context.Request.GetSearch(); }
+@if (Model.TotalItemCount > 0 || search != "")
+{
+    <form method="get" action="@Context.Request.Path" class="table-search" role="search" data-list-search>
+        @foreach (var item in Context.Request.Query.Where(x => x.Key != "q" && x.Key != "page"))
+        {
+            <input type="hidden" name="@item.Key" value="@item.Value" />
+        }
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" name="q" value="@search" class="form-control" placeholder="Search..." aria-label="Search in this table" autocomplete="off" />
+    </form>
+}

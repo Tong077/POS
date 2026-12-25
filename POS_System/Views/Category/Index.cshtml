@@ -1,77 +1,46 @@
 @using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService AuthorizationService
-@model IEnumerable<POS_System.Models.Category>
+@model X.PagedList.IPagedList<POS_System.Models.Category>
 @{
-    ViewData["Title"] = "Category";
-}
-@{
+    ViewData["Title"] = "Categories";
+    var create = await AuthorizationService.AuthorizeAsync(User, "Create");
     var edit = await AuthorizationService.AuthorizeAsync(User, "Update");
-
     var delete = await AuthorizationService.AuthorizeAsync(User, "Delete");
-
 }
 <div class="card">
     <div class="card-body">
-        <div class="card-title">
-            <h4>Category</h4>
+        <div class="table-head">
+            <h4 class="card-title">Categories</h4>
+            @if (create.Succeeded) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add category</a> }
         </div>
-        <p>
-            @{
-                var result = await AuthorizationService.AuthorizeAsync(User, "Create");
-                if (result.Succeeded)
-                {
-                    <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add new</a>
-                }
+        <partial name="_TableSearch" model="Model" />
+        <div data-list>
+            @if (Model.Count == 0)
+            {
+                <partial name="_EmptyTable" model='("fa-list", "No categories yet.")' />
             }
-        </p>
-        <div class="table-responsive">
-
-            <table class="table table-bordered">
-                <thead>
-                    <tr>
-                        <th>
-                            #
-                        </th>
-                        <th>
-                            Category Name
-                        </th>
-                        <th>
-                            @Html.DisplayNameFor(model => model.Description)
-                        </th>
-                        <th>Action</th>
-
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var cate in Model)
-                    {
-                        <tr>
-                            <td>
-                                @Html.DisplayFor(modelItem => cate.CategoryId)
-                            </td>
-                            <td>
-                                @Html.DisplayFor(modelItem => cate.CategoryName)
-                            </td>
-                            <td>
-                                @Html.DisplayFor(modelItem => cate.Description)
-                            </td>
-                            <td>
-                                @if (edit.Succeeded)
-                                {
-                                    <a class="mr-2 btn btn-sm btn-primary" asp-controller="Category" asp-action="Edit" asp-route-CategoryId="@cate.CategoryId"><i class="fa-solid fa-pen"></i></a>
-                                }
-                                @if (delete.Succeeded)
-                                {
-                                    <a asp-controller="Category" class="btn btn-sm btn-light" asp-action="Delete" asp-route-CategoryId="@cate.CategoryId"><i class="fa-solid fa-trash"></i></a>
-                                }
-
-                            </td>
-
-
-                        </tr>
-                    }
-                </tbody>
-            </table>
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Category</th><th>Description</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td><strong>@item.CategoryName</strong></td>
+                                    <td>@item.Description</td>
+                                    <td class="row-actions">
+                                        @if (edit.Succeeded) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-CategoryId="@item.CategoryId" aria-label="Edit @item.CategoryName" title="Edit"><i class="fa-solid fa-pen"></i></a> }
+                                        @if (delete.Succeeded) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-CategoryId="@item.CategoryId" aria-label="Delete @item.CategoryName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Pager" model="Model" />
+            }
         </div>
     </div>
 </div>

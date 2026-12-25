@@ -1,0 +1,7 @@
+@model POS_System.Models.Permission
+<div class="form-group">
+    <label asp-for="Name">Permission name <span class="required-star" style="color:red">*</span></label>
+    <input type="text" asp-for="Name" class="form-control" required list="permissionNames" autocomplete="off" />
+    <datalist id="permissionNames"><option value="View"></option><option value="Create"></option><option value="Update"></option><option value="Delete"></option></datalist>
+    <span asp-validation-for="Name" class="text-danger"></span>
+</div>

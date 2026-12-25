@@ -6,42 +6,16 @@
 
 <div class="card">
     <div class="card-body">
-        <h4 class="card-title">Inventory Details</h4>
+        <h4 class="card-title">@ViewBag.ProductName</h4>
         <div class="basic-form">
-            <dl class="row">
-                <dt class="col-sm-3">Product</dt>
-                <dd class="col-sm-9">@ViewBag.ProductName</dd>
-
-                <dt class="col-sm-3">Stock Quantity</dt>
-                <dd class="col-sm-9">@Model.StockQuantity</dd>
-
-                <dt class="col-sm-3">Cost Price</dt>
-                <dd class="col-sm-9">@Model.CostPrice?.ToString("F2") @Model.Currency</dd>
-
-                <dt class="col-sm-3">Total Cost</dt>
-                <dd class="col-sm-9">@Model.TotalCost?.ToString("F2") @Model.Currency</dd>
-
-                <dt class="col-sm-3">Currency</dt>
-                <dd class="col-sm-9">@Model.Currency</dd>
-
-                <dt class="col-sm-3">Last Updated</dt>
-                <dd class="col-sm-9">@Model.LastUpdated.ToString("yyyy-MM-dd HH:mm:ss")</dd>
-            </dl>
-
-            <div class="form-group mt-3 d-flex justify-content-end">
-                <a asp-action="Edit" asp-route-id="@Model.ProductId" class="btn btn-sm btn-success mr-2">Edit</a>
-                <a asp-action="Index" class="btn btn-sm btn-light">Cancel</a>
+            <div class="forecast"><span>In stock</span><strong>@Model.StockQuantity.ToString("0.##")</strong></div>
+            <div class="forecast"><span>Average cost of 1 item</span><strong>@MoneyHelper.Format(Model.CostPrice, Model.Currency)</strong></div>
+            <div class="forecast"><span>Money in this stock</span><strong>@MoneyHelper.Format(Model.TotalCost, Model.Currency)</strong></div>
+            <div class="forecast"><span>Last change</span><strong>@Model.LastUpdated.ToString("dd MMM yyyy HH:mm")</strong></div>
+            <div class="form-actions">
+                <a asp-action="Index" class="btn btn-light">Cancel</a>
+                <a asp-action="Edit" asp-route-id="@Model.ProductId" class="btn btn-primary">Correct stock</a>
             </div>
         </div>
     </div>
 </div>
-
-<style>
-    dt {
-        font-weight: bold;
-    }
-
-    dd {
-        margin-bottom: 1rem;
-    }
-</style>

@@ -1,3 +1,4 @@
+using X.PagedList;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
@@ -277,19 +278,22 @@ namespace POS_System.Service
                .FirstOrDefaultAsync(s => s.SaleID == id);
         }
 
-        public async Task<(List<Sale> Sales, int Total)> GetSalesPageAsync(int page, int pageSize)
+        // search: sale number, customer, cashier, product or payment
+        public async Task<IPagedList<Sale>> GetSalesPageAsync(string search, int page, int pageSize)
         {
-            var total = await _context.sales.CountAsync();
-            var sales = await _context.sales.AsNoTracking()
+            var isNumber = int.TryParse(search.TrimStart('#'), out var saleId);
+            return await _context.sales.AsNoTracking()
                 .Include(s => s.Customer)
                 .Include(s => s.ApplicationUser)
                 .Include(s => s.SaleDetails!)
                     .ThenInclude(d => d.Product)
+                .Where(s => search == "" || (isNumber && s.SaleID == saleId)
+                    || s.Customer!.CustomerName!.Contains(search)
+                    || s.ApplicationUser!.DisplayUsername!.Contains(search)
+                    || s.PaymentMethod!.Contains(search) || s.Status!.Contains(search)
+                    || s.SaleDetails!.Any(d => d.Product!.ProductName!.Contains(search)))
                 .OrderByDescending(s => s.SaleID)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
-            return (sales, total);
+                .ToPageAsync(page, pageSize);
         }
 
         private static decimal ToUsd(decimal amount, string? currency, decimal rate) =>

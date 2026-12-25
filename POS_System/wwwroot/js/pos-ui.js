@@ -61,6 +61,7 @@ window.setupRows = function (containerId, rowSelector, addButtonId, onAdd) {
         const row = container.querySelector(rowSelector).cloneNode(true);
         row.querySelectorAll('input:not([type="hidden"])').forEach(el => el.value = '');
         row.querySelectorAll('small, .text-danger').forEach(el => el.textContent = '');
+        row.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
         container.appendChild(row);
         renumber();
         setupFields(row);
@@ -97,6 +98,25 @@ function setupFields(root) {
         input.addEventListener('input', update);
         input.addEventListener('change', update);
         update();
+    });
+
+    // Button to see the password
+    root.querySelectorAll('input[type="password"]').forEach(function (input) {
+        if (input.parentElement.classList.contains('password-box')) return;
+        const focused = document.activeElement === input;
+        const box = document.createElement('div');
+        box.className = 'password-box';
+        input.before(box);
+        box.append(input);
+        box.insertAdjacentHTML('beforeend', '<button type="button" aria-label="Show password"><i class="fa-regular fa-eye"></i></button>');
+        if (focused) input.focus();
+        const button = box.querySelector('button');
+        button.addEventListener('click', function () {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            button.firstElementChild.className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+        });
     });
 
     // Show the chosen file name
@@ -150,23 +170,110 @@ async function openLibrary(button) {
     });
 }
 
-// Quick search box above long tables
-function setupSearch(root) {
-    root.querySelectorAll('.table-responsive').forEach(function (box) {
-        const rows = box.querySelectorAll('tbody tr');
-        if (rows.length < 6 || box.hasAttribute('data-no-search')) return;
-        const input = document.createElement('input');
-        input.type = 'search';
-        input.className = 'form-control table-search';
-        input.placeholder = 'Search in this list...';
-        input.setAttribute('aria-label', 'Search in this list');
-        input.addEventListener('input', function () {
-            const text = input.value.toLowerCase();
-            rows.forEach(r => r.style.display = r.textContent.toLowerCase().includes(text) ? '' : 'none');
-        });
-        box.before(input);
-    });
+// Simple error text under the field, in place of the small browser message
+function errorText(input) {
+    const v = input.validity;
+    if (v.valueMissing) return input.type === 'file' ? 'Please choose a file.' : input.tagName === 'SELECT' ? 'Please select one.' : 'Please fill in this field.';
+    if (v.typeMismatch && input.type === 'email') return 'The email should look like name@example.com.';
+    if (v.badInput) return 'Please type a number.';
+    if (v.rangeUnderflow) return 'This must be ' + input.min + ' or more.';
+    if (v.rangeOverflow) return 'This must be ' + input.max + ' or less.';
+    if (v.stepMismatch) return +input.step >= 1 ? 'Please type a full number, without a dot.' : 'Too many numbers after the dot.';
+    if (v.tooShort) return 'Please type ' + input.minLength + ' letters or more.';
+    return input.validationMessage;
 }
+function showFieldError(input, text) {
+    const box = input.closest('.custom-file, .password-box') || input;
+    let error = box.nextElementSibling;
+    if (!error || !error.classList.contains('field-error')) {
+        if (!text) { input.classList.remove('is-invalid'); return; }
+        error = document.createElement('span');
+        error.className = 'field-error text-danger';
+        error.setAttribute('role', 'alert');
+        box.after(error);
+    }
+    error.textContent = text;
+    input.classList.toggle('is-invalid', !!text);
+    if (text) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+}
+let firstInvalid = null;
+document.addEventListener('invalid', function (e) {
+    e.preventDefault();
+    showFieldError(e.target, errorText(e.target));
+    if (firstInvalid) return;
+    firstInvalid = e.target; // go to the first mistake
+    setTimeout(() => { firstInvalid.focus(); firstInvalid = null; }, 0);
+}, true);
+['input', 'change'].forEach(name => document.addEventListener(name, function (e) {
+    if (e.target.classList.contains('is-invalid')) showFieldError(e.target, e.target.validity.valid ? '' : errorText(e.target));
+}));
+
+// Number fields: click to replace the number, and the mouse wheel does not change it by mistake
+document.addEventListener('focusin', e => { if (e.target.type === 'number') e.target.select(); });
+document.addEventListener('wheel', e => { if (e.target.type === 'number' && e.target === document.activeElement) e.target.blur(); }, { passive: true });
+
+// Tables: search, page numbers and rows per page change only the table, not the whole page.
+// Without this script they still work as normal links and forms.
+let listRequest = 0, searchTimer;
+async function loadList(url, newPage) {
+    const mine = ++listRequest;
+    const box = document.querySelector('[data-list]');
+    box.classList.add('loading');
+    try {
+        const response = await fetch(url);
+        const fresh = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('[data-list]');
+        if (mine !== listRequest) return; // a newer search was started
+        if (!response.ok || response.redirected || !fresh) { location.href = url; return; }
+        box.replaceWith(fresh);
+        history[newPage ? 'pushState' : 'replaceState'](null, '', url);
+        if (newPage) {
+            fresh.tabIndex = -1;
+            fresh.focus({ preventScroll: true });
+            const top = fresh.getBoundingClientRect().top;
+            if (top < 90) scrollBy(0, top - 160); // go back to the first row
+        }
+    } catch {
+        if (mine !== listRequest) return;
+        box.classList.remove('loading');
+        notify('error', 'No connection to the server. Please try again.');
+    }
+}
+function formUrl(form) {
+    const query = new URLSearchParams(new FormData(form));
+    [...query].forEach(([name, value]) => { if (!value.trim()) query.delete(name); });
+    return form.getAttribute('action') + (query.size ? '?' + query : '');
+}
+document.addEventListener('input', function (e) {
+    const form = e.target.closest('[data-list-search]');
+    if (!form) return;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadList(formUrl(form)), 300);
+});
+document.addEventListener('submit', function (e) {
+    if (!e.target.matches('[data-list-search]')) return;
+    e.preventDefault();
+    clearTimeout(searchTimer);
+    loadList(formUrl(e.target));
+});
+document.addEventListener('change', function (e) {
+    const form = e.target.closest('[data-list-size]');
+    if (!form) return;
+    const url = formUrl(form);
+    const search = document.querySelector('[data-list-search]');
+    if (search) { // the next search keeps this size
+        let size = search.querySelector('[name="size"]');
+        if (!size) { size = document.createElement('input'); size.type = 'hidden'; size.name = 'size'; search.append(size); }
+        size.value = e.target.value;
+    }
+    loadList(url, true);
+});
+document.addEventListener('click', function (e) {
+    const a = e.target.closest('[data-list] .pagination a');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    loadList(a.href, true);
+});
+window.addEventListener('popstate', () => { if (document.querySelector('[data-list]')) location.reload(); });
 
 document.addEventListener('DOMContentLoaded', function () {
     showPageToast(document);
@@ -174,7 +281,6 @@ document.addEventListener('DOMContentLoaded', function () {
     sessionStorage.removeItem('toast');
     if (waiting) notify(waiting.type, waiting.message);
     setupFields(document);
-    document.querySelectorAll('.content-body').forEach(setupSearch);
 
     // Stop double click on Save
     document.querySelectorAll('form[method="post"]').forEach(function (form) {

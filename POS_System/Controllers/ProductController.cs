@@ -14,17 +14,23 @@ namespace POS_System.Controllers
         private readonly ICateogyRepository _cateogy;
         private readonly ISupplierRepository _supplier;
         private readonly IImageRepository _image;
-        public ProductController(IProductRepository product, ICateogyRepository cateogy, ISupplierRepository supplier, IImageRepository image)
+        private readonly IInventoryRepository _inventory;
+        private readonly ICurrencyRepository _currency;
+        public ProductController(IProductRepository product, ICateogyRepository cateogy, ISupplierRepository supplier, IImageRepository image,
+            IInventoryRepository inventory, ICurrencyRepository currency)
         {
             _product = product;
             _cateogy = cateogy;
             _supplier = supplier;
             _image = image;
+            _inventory = inventory;
+            _currency = currency;
         }
 
         public async Task<IActionResult> Index()
         {
-            return View("Index", await _product.GetAll());
+            var products = await _product.GetAll();
+            return View("Index", this.ToPage(products, p => $"{p.ProductName} {p.Barcode} {p.Description} {p.Category?.CategoryName} {p.Supplier?.SupplierName}"));
         }
 
         [HttpGet]
@@ -151,10 +157,25 @@ namespace POS_System.Controllers
             return true;
         }
 
+        // For "You earn ... on each one" under the price
+        private async Task SetCost(int productId)
+        {
+            var stock = productId > 0 ? await _inventory.GetInventoryByIdAsync(productId) : null;
+            if (stock?.CostPrice is not > 0) return;
+            try
+            {
+                var rate = await _currency.GetKhrPerUsdAsync(DateTime.Now);
+                ViewBag.Rate = rate;
+                ViewBag.CostUsd = MoneyHelper.Convert(stock.CostPrice.Value, stock.Currency, "USD", rate);
+            }
+            catch (InvalidOperationException) { } // no exchange rate yet
+        }
+
         private async Task<IActionResult> FormView(string view, Product product)
         {
             ViewBag.Category = new SelectList(await _cateogy.GetAll(), "CategoryId", "CategoryName", product.CategoryId);
             ViewBag.Supplier = new SelectList(await _supplier.GetAll(), "SupplierId", "SupplierName", product.SupplierId);
+            await SetCost(product.ProductId);
             return View(view, product);
         }
     }

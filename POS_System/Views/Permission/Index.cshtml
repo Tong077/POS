@@ -1,41 +1,40 @@
-@model IEnumerable<POS_System.Models.Permission>
+@model X.PagedList.IPagedList<POS_System.Models.Permission>
 @{
-    ViewData["Title"] = "Permission";
+    ViewData["Title"] = "Permission names";
 }
 <div class="card">
     <div class="card-body">
-        <h4 class="card-title">Permission Information</h4>
-        <p>
-            <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add new</a>
-        </p>
-        <div class="table-responsive">
-            <table class="table table-bordered">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Permission Name</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var item in Model)
-                    {
-                        <tr>
-                            <td>@item.PermissionId</td>
-                            <td>@item.Name</td>
-                         
-                            <td>
-                                <a class="btn btn-sm btn-primary" asp-controller="Permission" asp-action="Edit" asp-route-id="@item.PermissionId">
-                                    <i class="fa-solid fa-pen"></i>
-                                </a>
-                                <a class="btn btn-sm btn-light" asp-controller="Permission" asp-action="Delete" asp-route-id="@item.PermissionId">
-                                    <i class="fa-solid fa-trash"></i>
-                                </a>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        <div class="table-head">
+            <h4 class="card-title">Permission names</h4>
+            <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add permission name</a>
+        </div>
+        <partial name="_TableSearch" model="Model" />
+        <div data-list>
+            @if (Model.Count == 0)
+            {
+                <partial name="_EmptyTable" model='("fa-shield-halved", "No permission names yet.")' />
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Name</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td><strong>@item.Name</strong></td>
+                                    <td class="row-actions">
+                                        <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-id="@item.PermissionId" aria-label="Edit @item.Name" title="Edit"><i class="fa-solid fa-pen"></i></a>
+                                        <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-id="@item.PermissionId" aria-label="Delete @item.Name" title="Delete"><i class="fa-solid fa-trash"></i></a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Pager" model="Model" />
+            }
         </div>
     </div>
 </div>

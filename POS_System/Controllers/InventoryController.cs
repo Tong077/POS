@@ -20,7 +20,8 @@ namespace POS_System.Controllers
 
         public async Task<IActionResult> Index()
         {
-            return View("Index", await _inventory.GetAll());
+            var stock = await _inventory.GetAll();
+            return View("Index", this.ToPage(stock, i => i.Product?.ProductName));
         }
 
         private async Task FillLists()
@@ -114,14 +115,15 @@ namespace POS_System.Controllers
         public async Task<IActionResult> History(int? productId)
         {
             ViewBag.ProductId = productId;
-            return View("History", await _inventory.GetMovementsAsync(productId));
+            return View("History", await _inventory.GetMovementsAsync(productId, Request.GetSearch(), Request.GetPage(), Request.GetPageSize()));
         }
 
         // Smart reorder
         [HttpGet]
         public async Task<IActionResult> Reorder()
         {
-            return View("Reorder", await _inventory.GetReorderSuggestionsAsync());
+            var products = await _inventory.GetReorderSuggestionsAsync();
+            return View("Reorder", this.ToPage(products, p => $"{p.ProductName} {p.SupplierName}"));
         }
 
         [HttpGet]

@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Models;
 using POS_System.Service;
-using X.PagedList.Extensions;
 
 namespace POS_System.Controllers
 {
@@ -19,14 +18,10 @@ namespace POS_System.Controllers
             _customer = customer;
             _context = cont;
         }
-        public async Task<IActionResult> Index(int? page)
+        public async Task<IActionResult> Index()
         {
-            int pageSize = 10; // Number of records per page
-            int pageNumber = page ?? 1; // Default to the first page if no page number is provided
-
-            var cut = await _customer.GetAll();
-            var pageList = cut.ToPagedList(pageNumber, pageSize);
-            return View("Index",pageList);
+            var customers = await _customer.GetAll();
+            return View("Index", this.ToPage(customers.OrderBy(c => c.CustomerId), c => $"{c.CustomerName} {c.Phone} {c.Email} {c.Address}"));
         }
         [HttpGet]
         [Authorize(Policy = "Create")]

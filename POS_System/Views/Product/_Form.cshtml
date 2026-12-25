@@ -16,6 +16,7 @@
         <label asp-for="Price">Selling price <span class="required-star" style="color:red">*</span></label>
         <input type="number" step="0.01" min="0" class="form-control" asp-for="Price" required />
         <span asp-validation-for="Price" class="text-danger"></span>
+        <small id="earnText" class="form-text"></small>
     </div>
     <div class="form-group col-md-6">
         <label asp-for="Currency">Currency</label>
@@ -59,7 +60,25 @@
         </div>
     </div>
 </div>
-<div class="d-flex justify-content-end" style="gap: 8px;">
-    <a asp-action="Index" class="btn btn-light">Cancel</a>
-    <button type="submit" class="btn btn-primary">Save product</button>
-</div>
+<partial name="_FormButtons" model='("Save product", false)' />
+@if (ViewBag.CostUsd != null)
+{
+    <script>
+        // Shows what 1 item earns while the price is typed
+        onPageReady(function () {
+            const cost = @Json.Serialize(ViewBag.CostUsd), rate = @Json.Serialize(ViewBag.Rate);
+            const price = document.getElementById('Price'), currency = document.getElementById('Currency'), text = document.getElementById('earnText');
+            const update = function () {
+                const usd = currency.value === 'KHR' ? price.value / rate : +price.value;
+                const earn = usd - cost;
+                text.textContent = usd <= 0 ? '' : earn < 0
+                    ? `You lose $${(-earn).toFixed(2)} on each one. The cost is $${cost.toFixed(2)}.`
+                    : `You earn $${earn.toFixed(2)} on each one (${Math.round(earn / usd * 100)}%). The cost is $${cost.toFixed(2)}.`;
+                text.style.color = earn < 0 ? 'var(--pos-red)' : 'var(--pos-green)';
+            };
+            price.addEventListener('input', update);
+            currency.addEventListener('change', update);
+            update();
+        });
+    </script>
+}

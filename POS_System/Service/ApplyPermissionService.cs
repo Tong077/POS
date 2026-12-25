@@ -25,94 +25,38 @@ namespace POS_System.Service
             _httpContextAccessor = httpContextAccessor;
         }
 
-        public async Task<bool> AddPermissionAsync(string userId, int permissionId)
+        // Every user with their permissions, also users who have nothing yet
+        public async Task<List<UserPermissionDto>> GetUsersAsync()
         {
-            var exists = await _context.RolePermissions
-                .AnyAsync(rp => rp.UserID == userId && rp.PermissionId == permissionId);
-
-            if (exists) return false;
-
-            var rolePermission = new RolePermission
+            var admins = (await _userManager.GetUsersInRoleAsync("Admin")).Select(u => u.Id).ToHashSet();
+            var given = (await _context.RolePermissions.AsNoTracking().Include(r => r.Permission)
+                .Where(r => r.UserID != null && r.Permission != null).OrderBy(r => r.PermissionId).ToListAsync())
+                .ToLookup(r => r.UserID);
+            var users = await _userManager.Users.AsNoTracking().ToListAsync();
+            return users.Select(u => new UserPermissionDto
             {
-                UserID = userId,
-                PermissionId = permissionId
-            };
-
-            _context.RolePermissions.Add(rolePermission);
-            return await _context.SaveChangesAsync() > 0;
+                UserID = u.Id,
+                Name = u.DisplayUsername ?? u.Email ?? "User",
+                ImagePath = u.ImagePath,
+                IsAdmin = admins.Contains(u.Id),
+                PermissionIds = given[u.Id].Select(r => r.PermissionId).Distinct().ToList(),
+                PermissionNames = given[u.Id].Select(r => r.Permission!.Name ?? "").Distinct().ToList()
+            }).OrderBy(u => u.IsAdmin).ThenBy(u => u.Name).ToList();
         }
 
-        
-
-        public async Task<bool> DeleteAsync(int id, string userId, int permissionId)
+        // Gives the user exactly these permissions and takes away the others
+        public async Task<bool> SetPermissionsAsync(string userId, List<int> permissionIds)
         {
-            var rolePermission = await _context.RolePermissions.FindAsync(id);
-            if (rolePermission == null)
-                return false;
+            if (await _userManager.FindByIdAsync(userId) == null) return false;
 
-            var permission = await _context.Permissions.FindAsync(permissionId);
-            if (permission == null)
-                return false;
+            var wanted = await _context.Permissions.Where(p => permissionIds.Contains(p.PermissionId)).Select(p => p.PermissionId).ToListAsync();
+            var current = await _context.RolePermissions.Where(r => r.UserID == userId).ToListAsync();
 
-            var user = await _userManager.FindByIdAsync(userId);
-            if (user == null)
-                return false;
-
-            _context.RolePermissions.Remove(rolePermission);
+            _context.RolePermissions.RemoveRange(current.Where(r => !wanted.Contains(r.PermissionId)));
+            foreach (var permissionId in wanted.Except(current.Select(r => r.PermissionId)))
+                _context.RolePermissions.Add(new RolePermission { UserID = userId, PermissionId = permissionId });
             await _context.SaveChangesAsync();
             return true;
-        }
-
-        public async Task<bool> EditAsync(int id, string userId, int permissionId)
-        {
-            var rolePermission = await _context.RolePermissions.FindAsync(id);
-            if (rolePermission == null)
-                return false;
-
-            var permission = await _context.Permissions.FindAsync(permissionId);
-            if (permission == null)
-                return false;
-
-            var user = await _userManager.FindByIdAsync(userId);
-            if (user == null)
-                return false;
-
-            rolePermission.UserID = userId;
-            rolePermission.PermissionId = permissionId;
-
-            _context.RolePermissions.Update(rolePermission);
-            await _context.SaveChangesAsync();
-            return true;
-        }
-
-        public async Task<IEnumerable<RolePermissionDto>> GetAllAsync()
-        {
-            return await _context.RolePermissions
-                .Join(_context.Permissions,
-                    rp => rp.PermissionId,
-                    p => p.PermissionId,
-                    (rp, p) => new { rp, p })
-                .Join(_context.Set<ApplicationUser>(),
-                    x => x.rp.UserID,
-                    u => u.Id,
-                    (x, u) => new RolePermissionDto
-                    {
-                        RolePermissionId = x.rp.RolePermissionId,
-                        UserID = x.rp.UserID,
-                        DisplayUsername = u.DisplayUsername ?? u.Email,
-                        PermissionId = x.rp.PermissionId,
-                        PermissionName = x.p.Name
-                    })
-                .ToListAsync();
-        }
-
-        public async Task<RolePermission> GetByIdAsync(int id)
-        {
-            var permission = await _context.RolePermissions
-                .Include(rp => rp.Permission)
-                .FirstOrDefaultAsync(rp => rp.RolePermissionId == id);
-
-            return permission!;
         }
 
         public async Task<List<string>> GetUserPermissionsAsync(string userId)

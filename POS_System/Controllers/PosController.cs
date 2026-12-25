@@ -7,7 +7,6 @@ using POS_System.Helpers;
 using POS_System.Models;
 using POS_System.Models.DTO;
 using POS_System.Service;
-using X.PagedList;
 
 namespace POS_System.Controllers
 {
@@ -40,12 +39,9 @@ namespace POS_System.Controllers
         }
 
         // Sale history
-        public async Task<IActionResult> Index(int? page)
+        public async Task<IActionResult> Index()
         {
-            const int pageSize = 10;
-            var pageNumber = Math.Max(1, page ?? 1);
-            var (sales, total) = await _pos.GetSalesPageAsync(pageNumber, pageSize);
-            return View("Index", new StaticPagedList<Sale>(sales, pageNumber, pageSize, total));
+            return View("Index", await _pos.GetSalesPageAsync(Request.GetSearch(), Request.GetPage(), Request.GetPageSize()));
         }
 
         [HttpGet]

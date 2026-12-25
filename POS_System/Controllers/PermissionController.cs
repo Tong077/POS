@@ -17,7 +17,7 @@ namespace POS_System.Controllers
         public async Task<IActionResult> Index()
         {
             var permissions = await _permision.GetAllPermissionsAsync();
-            return View("Index", permissions);
+            return View("Index", this.ToPage(permissions.OrderBy(p => p.PermissionId), p => p.Name));
         }
         [HttpGet]
         public async Task<IActionResult> Create()

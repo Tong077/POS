@@ -17,7 +17,7 @@ namespace POS_System.Controllers
         public async Task<IActionResult> Index()
         {
             var result = await _supplierRepository.GetAll();
-            return View("Index", result);
+            return View("Index", this.ToPage(result.OrderBy(s => s.SupplierId), s => $"{s.SupplierName} {s.Phone} {s.Email} {s.Address}"));
         }
 
         [Authorize(Policy = "Create")]

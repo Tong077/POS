@@ -8,8 +8,7 @@
         @if (!string.IsNullOrEmpty(Model.Image)) { <img src="@Image.GetUrl(Model.Image, "products")" alt="@Model.ProductName" width="120" class="img-thumbnail mb-3" /> }
         <form asp-action="Destroy" asp-controller="Product" method="post">
             <input type="hidden" asp-for="ProductId" />
-            <a asp-action="Index" class="btn btn-light">Cancel</a>
-            <button type="submit" class="btn btn-danger">Delete product</button>
+            <partial name="_FormButtons" model='("Delete product", true)' />
         </form>
     </div>
 </div>

@@ -1,0 +1,21 @@
+@model POS_System.Models.Supplier
+@* Same fields for Create and Edit *@
+<div class="form-row">
+    <div class="form-group col-md-6">
+        <label asp-for="SupplierName">Supplier name <span class="required-star" style="color:red">*</span></label>
+        <input type="text" class="form-control" asp-for="SupplierName" required maxlength="200" autocomplete="off" />
+        <span asp-validation-for="SupplierName" class="text-danger"></span>
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="Phone">Phone</label>
+        <input type="tel" class="form-control" asp-for="Phone" maxlength="40" placeholder="012 345 678" autocomplete="off" />
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="Email">Email</label>
+        <input type="email" class="form-control" asp-for="Email" maxlength="200" placeholder="name@@example.com" autocomplete="off" />
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="Address">Address</label>
+        <input type="text" class="form-control" asp-for="Address" maxlength="300" autocomplete="off" />
+    </div>
+</div>

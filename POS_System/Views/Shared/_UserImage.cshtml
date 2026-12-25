@@ -1,0 +1,15 @@
+@* The picture field of a user. Usage: <partial name="_UserImage" model="Model.CurrentImagePath" /> *@
+@model string?
+<div class="form-group">
+    <label for="Image">Picture (max 5MB)</label>
+    <div class="custom-file">
+        <input type="file" class="custom-file-input" id="Image" name="Image" accept="image/*" data-preview="userPreview" />
+        <label class="custom-file-label" for="Image">Choose file</label>
+    </div>
+    <span class="text-danger">@Html.ValidationMessage("Image")</span>
+    <img id="userPreview" class="image-preview" src="@Model" alt="User picture" hidden="@string.IsNullOrEmpty(Model)" />
+    @if (!string.IsNullOrEmpty(Model))
+    {
+        <div class="custom-control custom-checkbox mt-2"><input type="checkbox" class="custom-control-input" id="RemoveImage" name="RemoveImage" value="true" /><label class="custom-control-label" for="RemoveImage">Remove this picture</label></div>
+    }
+</div>

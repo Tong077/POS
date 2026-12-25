@@ -41,7 +41,7 @@ namespace POS_System.Controllers
             {
                 userViewModels.Add(await ToViewModel(user));
             }
-            return View(userViewModels);
+            return View(this.ToPage(userViewModels.OrderBy(u => u.DisplayUsername), u => $"{u.DisplayUsername} {u.Email} {string.Join(" ", u.Roles)}"));
         }
 
         // New database: the first person to register becomes Admin. After that only Admin can add users.
@@ -94,8 +94,13 @@ namespace POS_System.Controllers
                 this.ToastSuccess("Your admin account is ready. Please log in.");
                 return RedirectToAction("Login");
             }
-            this.ToastSuccess($"{user.DisplayUsername} was added. You can now give permissions.");
-            return RedirectToAction("Index");
+            if (role.RoleName == "Admin")
+            {
+                this.ToastSuccess($"{user.DisplayUsername} was added.");
+                return RedirectToAction("Index");
+            }
+            this.ToastSuccess($"{user.DisplayUsername} was added. Now choose what they can do.");
+            return RedirectToAction("Edit", "ApplyPermission", new { id = user.Id });
         }
 
         [HttpGet]

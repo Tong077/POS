@@ -1,65 +1,48 @@
 @using Microsoft.AspNetCore.Authorization
 @inject IAuthorizationService AuthorizationService
-@model IEnumerable<POS_System.Models.Supplier>
+@model X.PagedList.IPagedList<POS_System.Models.Supplier>
 @{
-    ViewData["Title"] = "Supplier";
-}
-@{
+    ViewData["Title"] = "Suppliers";
+    var create = await AuthorizationService.AuthorizeAsync(User, "Create");
     var edit = await AuthorizationService.AuthorizeAsync(User, "Update");
-
     var delete = await AuthorizationService.AuthorizeAsync(User, "Delete");
-
 }
 <div class="card">
     <div class="card-body">
-        <h4 class="card-title">Supplier Information</h4>
-        <p>
-            @{
-                var result = await AuthorizationService.AuthorizeAsync(User, "Create");
-                if (result.Succeeded)
-                {
-                    <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add new</a>
-                }
+        <div class="table-head">
+            <h4 class="card-title">Suppliers</h4>
+            @if (create.Succeeded) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add supplier</a> }
+        </div>
+        <partial name="_TableSearch" model="Model" />
+        <div data-list>
+            @if (Model.Count == 0)
+            {
+                <partial name="_EmptyTable" model='("fa-truck", "No suppliers yet.")' />
             }
-        </p>
-        <div class="table-responsive">
-            <table class="table table-bordered">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Supplier Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Address</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var item in Model)
-                    {
-                        <tr>
-                            <td>@Html.DisplayFor(items => item.SupplierId)</td>
-                            <td>@Html.DisplayFor(items => item.SupplierName)</td>
-                            <td>@Html.DisplayFor(items => item.Email)</td>
-                            <td>@Html.DisplayFor(items => item.Phone)</td>
-                            <td>@Html.DisplayFor(items => item.Address)</td>
-                            <td>
-
-                                @if (edit.Succeeded)
-                                {
-                                    <a class="mr-2 btn btn-sm btn-primary" asp-controller="Supllier" asp-action="Edit" asp-route-SupplierId="@item.SupplierId"><i class="fa-solid fa-pen"></i></a>
-
-                                }
-                                @if (delete.Succeeded)
-                                {
-
-                                    <a asp-controller="Supllier" class="btn btn-sm btn-light" asp-action="Delete" asp-route-SupplierId="@item.SupplierId"><i class="fa-solid fa-trash"></i></a>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Supplier</th><th>Phone</th><th>Email</th><th>Address</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td><strong>@item.SupplierName</strong></td>
+                                    <td>@item.Phone</td>
+                                    <td>@item.Email</td>
+                                    <td>@item.Address</td>
+                                    <td class="row-actions">
+                                        @if (edit.Succeeded) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-SupplierId="@item.SupplierId" aria-label="Edit @item.SupplierName" title="Edit"><i class="fa-solid fa-pen"></i></a> }
+                                        @if (delete.Succeeded) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-SupplierId="@item.SupplierId" aria-label="Delete @item.SupplierName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Pager" model="Model" />
+            }
         </div>
     </div>
 </div>

@@ -28,7 +28,8 @@ namespace POS_System.Controllers
                 .Where(c => c.IsBaseRate)
                 .OrderByDescending(c => c.EffectiveDate)
                 .ToList();
-            return View("Index", currencies);
+            ViewBag.CurrentId = currencies.FirstOrDefault(c => c.EffectiveDate <= DateTime.Now)?.CurrencyId;
+            return View("Index", this.ToPage(currencies, c => $"{c.ExchangeRate:0} {c.ExchangeRate:N0} {c.EffectiveDate:dd MMM yyyy}"));
         }
 
         [HttpGet]

@@ -17,7 +17,8 @@ namespace POS_System.Controllers
 
         public async Task<IActionResult> Index()
         {
-            return View("Index", await _roles.GetAllRolesAsync());
+            var roles = await _roles.GetAllRolesAsync();
+            return View("Index", this.ToPage(roles.OrderBy(r => r.Id), r => $"{r.RoleName} {r.Description}"));
         }
 
         [HttpGet]

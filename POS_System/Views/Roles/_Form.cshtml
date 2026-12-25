@@ -1,0 +1,20 @@
+@model POS_System.Models.ApplicationRole
+@* Same fields for Create and Edit *@
+<div class="form-row">
+    <div class="form-group col-md-6">
+        <label asp-for="RoleName">Role name <span class="required-star" style="color:red">*</span></label>
+        <input asp-for="RoleName" class="form-control" required maxlength="256" placeholder="Example: Cashier" />
+        <span asp-validation-for="RoleName" class="text-danger"></span>
+    </div>
+    <div class="form-group col-md-6">
+        <label asp-for="Description">Description</label>
+        <input asp-for="Description" class="form-control" maxlength="500" />
+        <span asp-validation-for="Description" class="text-danger"></span>
+    </div>
+    <div class="form-group col-12">
+        <div class="custom-control custom-checkbox">
+            <input asp-for="IsActive" class="custom-control-input" />
+            <label asp-for="IsActive" class="custom-control-label">Can be used for new users</label>
+        </div>
+    </div>
+</div>

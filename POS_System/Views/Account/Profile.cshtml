@@ -6,7 +6,7 @@
     ViewData["Title"] = "User Profile";
 }
 
-<div class="container mt-4">
+<div class="mt-1">
     <div class="row">
         <!-- Profile Sidebar -->
         <div class="col-md-4">
@@ -26,19 +26,19 @@
         <div class="col-md-8">
             <div class="card shadow-sm">
                 <div class="card-body">
-                    <h4 class="mb-3">Update Profile</h4>
+                    <h4 class="mb-3">My details</h4>
                     <form asp-controller="Account" asp-action="UpdateProFile" method="post" enctype="multipart/form-data">
                         <input type="hidden" asp-for="Id" />
 
                         <div class="form-group">
-                            <label asp-for="DisplayUsername">Username</label>
-                            <input asp-for="DisplayUsername" class="form-control" />
+                            <label asp-for="DisplayUsername">Name</label>
+                            <input asp-for="DisplayUsername" class="form-control" required />
                             <span asp-validation-for="DisplayUsername" class="text-danger"></span>
                         </div>
 
                         <div class="form-group">
-                            <label asp-for="Email">Email</label>
-                            <input asp-for="Email" class="form-control" />
+                            <label asp-for="Email">Email (used to log in)</label>
+                            <input asp-for="Email" type="email" class="form-control" required />
                             <span asp-validation-for="Email" class="text-danger"></span>
                         </div>
 
@@ -51,16 +51,11 @@
                             </div>
                         }
 
-                        <div class="form-group">
-                            <label>Profile Image</label>
-                            <input type="file" asp-for="Image" class="form-control-file mt-1" accept="image/*" />
-                            @if (!string.IsNullOrEmpty(Model.CurrentImagePath)) { <div class="custom-control custom-checkbox mt-2"><input asp-for="RemoveImage" class="custom-control-input" /><label asp-for="RemoveImage" class="custom-control-label">Remove this picture</label></div> }
-                            <span asp-validation-for="Image" class="text-danger"></span>
-                        </div>
+                        <partial name="_UserImage" model="Model.CurrentImagePath" />
 
-                        <div class="text-right">
-                            <button type="submit" class="btn btn-success btn-sm">Save Changes</button>
-                            <a asp-controller="Home" asp-action="Index" class="btn btn-light btn-sm">Cancel</a>
+                        <div class="form-actions">
+                            <a asp-controller="Home" asp-action="Index" class="btn btn-light">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Save my profile</button>
                         </div>
                     </form>
                 </div>

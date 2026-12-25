@@ -27,10 +27,7 @@
                     <select asp-for="Currency" asp-items="@ViewBag.Currencies" class="form-control" required></select>
                 </div>
             </div>
-            <div class="d-flex justify-content-end" style="gap: 8px;">
-                <a asp-action="Index" class="btn btn-light">Cancel</a>
-                <button type="submit" class="btn btn-primary">Save</button>
-            </div>
+            <partial name="_FormButtons" model='("Save stock", false)' />
         </form>
     </div>
 </div>

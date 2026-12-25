@@ -136,7 +136,6 @@
             if (!response.ok || response.redirected || !fresh || fresh.querySelector('script')) { reloadPage(); return; }
             here.replaceWith(fresh);
             setupFields(fresh);
-            setupSearch(fresh);
         } catch { reloadPage(); }
     }
 

@@ -16,21 +16,21 @@
                     {
                         <div class="form-row inventory-row row-box">
                             <div class="form-group col-md-3">
-                                <label asp-for="@Model[i].ProductId">Product</label>
-                                <select asp-for="@Model[i].ProductId" asp-items="@ViewBag.Products" class="form-control">
+                                <label asp-for="@Model[i].ProductId">Product <span class="required-star" style="color:red">*</span></label>
+                                <select asp-for="@Model[i].ProductId" asp-items="@ViewBag.Products" class="form-control" required>
                                     <option value="">Please select a product</option>
                                 </select>
                                 <span asp-validation-for="@Model[i].ProductId" class="text-danger"></span>
                             </div>
                             <div class="form-group col-md-3">
-                                <label asp-for="@Model[i].StockQuantity">Quantity to add</label>
+                                <label asp-for="@Model[i].StockQuantity">Quantity to add <span class="required-star" style="color:red">*</span></label>
                                 <input type="number" step="0.01" min="0.01" class="form-control" required asp-for="@Model[i].StockQuantity" />
                                 <span asp-validation-for="@Model[i].StockQuantity" class="text-danger"></span>
                                 <small data-show="stock" class="form-text text-muted"></small>
                             </div>
                             <div class="form-group col-md-2">
-                                <label asp-for="@Model[i].Currency">Currency</label>
-                                <select asp-for="@Model[i].Currency" class="form-control">
+                                <label asp-for="@Model[i].Currency">Currency <span class="required-star" style="color:red">*</span></label>
+                                <select asp-for="@Model[i].Currency" class="form-control" required>
                                     <option value="">Select</option>
                                     <option value="KHR">KHR</option>
                                     <option value="USD">USD</option>
@@ -38,8 +38,8 @@
                                 <span asp-validation-for="@Model[i].Currency" class="text-danger"></span>
                             </div>
                             <div class="form-group col-md-3">
-                                <label asp-for="@Model[i].CostPrice">Cost of 1 item</label>
-                                <input type="number" step="0.0001" min="0" class="form-control" asp-for="@Model[i].CostPrice" />
+                                <label asp-for="@Model[i].CostPrice">Cost of 1 item <span class="required-star" style="color:red">*</span></label>
+                                <input type="number" step="0.0001" min="0" class="form-control" required asp-for="@Model[i].CostPrice" />
                                 <span asp-validation-for="@Model[i].CostPrice" class="text-danger"></span>
                                 <small data-show="cost" class="form-text text-muted"></small>
                                 <small data-show="total" class="form-text text-muted"></small>
@@ -55,10 +55,7 @@
                     <button type="button" id="add-row" class="btn btn-sm btn-light"><i class="fa-solid fa-plus mr-2"></i>Add another item</button>
                 </div>
 
-                <div class="form-group mt-3 d-flex justify-content-end">
-                    <button type="submit" class="btn btn-sm btn-success mr-2">Save</button>
-                    <a asp-action="Index" class="btn btn-sm btn-light">Cancel</a>
-                </div>
+                <partial name="_FormButtons" model='("Save stock", false)' />
             </form>
         </div>
     </div>
@@ -83,6 +80,8 @@
                     show(row, 'cost', 'Average cost now: ' + data.costPrice + ' ' + data.currency);
                     if (data.currency) field(row, 'Currency').value = data.currency;
                     field(row, 'CostPrice').value = data.costPrice;
+                    // clears an old "Please fill in this field"
+                    ['Currency', 'CostPrice'].forEach(name => field(row, name).dispatchEvent(new Event('change', { bubbles: true })));
                 }
                 showTotal(row);
             } catch { show(row, 'stock', 'Could not read the stock.'); }
