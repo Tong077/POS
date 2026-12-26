@@ -1,5 +1,4 @@
 using X.PagedList;
-using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Helpers;
@@ -16,25 +15,25 @@ namespace POS_System.Service
         private readonly IInventoryRepository _inventory;
         private readonly ICurrencyRepository _currency;
         private readonly ICashShiftRepository _shift;
-        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly ICurrentUserRepository _me;
         private readonly ILogger<PosService> _logger;
         private readonly PosSettings _settings;
         private readonly ITelegramRepository _telegram;
 
         public PosService(EntityConntext context, IInventoryRepository inventory, ICurrencyRepository currency, ICashShiftRepository shift,
-            IHttpContextAccessor httpContextAccessor, ILogger<PosService> logger, ISettingRepository settings, ITelegramRepository telegram)
+            ICurrentUserRepository me, ILogger<PosService> logger, ISettingRepository settings, ITelegramRepository telegram)
         {
             _context = context;
             _inventory = inventory;
             _currency = currency;
             _shift = shift;
-            _httpContextAccessor = httpContextAccessor;
+            _me = me;
             _logger = logger;
             _settings = settings.Get();
             _telegram = telegram;
         }
 
-        private string? CurrentUserId => _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        private string? CurrentUserId => _me.Id;
 
         public async Task<(bool Success, string? ErrorMessage, int SaleId)> CreateSaleAsync(SaleDTO dto)
         {

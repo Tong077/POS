@@ -1,9 +1,7 @@
-@using Microsoft.AspNetCore.Authorization
-@inject IAuthorizationService AuthorizationService
 @model X.PagedList.IPagedList<POS_System.Models.DTO.ReorderSuggestion>
 @{
     ViewData["Title"] = "Smart Reorder";
-    var canAdd = (await AuthorizationService.AuthorizeAsync(User, "Create")).Succeeded;
+    var canAdd = await Me.CanAsync("Create");
 }
 <div class="card">
     <div class="card-body">

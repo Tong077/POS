@@ -1,0 +1,9 @@
+@* Search window for the whole shop. Opens with the top bar button or Ctrl + K (wwwroot/js/pos-layout.js) *@
+<dialog id="searchDialog" class="search-dialog" data-url="@Url.Action("Index", "Search")" aria-label="Search the shop">
+    <div class="search-top">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" id="globalSearch" placeholder="Search products, customers, receipts or pages" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="searchResults" aria-label="Search the shop" />
+        <button type="button" class="btn btn-light btn-sm" id="closeSearch">Close</button>
+    </div>
+    <div id="searchResults" role="listbox" aria-label="Results"></div>
+</dialog>

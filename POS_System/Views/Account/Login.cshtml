@@ -5,12 +5,16 @@
     ViewData["Title"] = "Login";
     Layout = "_Login";
 }
-<div class="login-page">
-    <div class="login-card">
+<div class="login-page split">
+    <div class="login-side">
         @if (Setting.Get().Logo is string logo) { <img src="@Image.GetUrl(logo, "shop")" alt="" class="logo-image" /> }
         else { <div class="logo"><i class="fa-solid fa-store"></i></div> }
-        <h3 class="text-center mb-1">@Setting.Get().ShopName</h3>
-        <p class="text-center text-muted mb-4">Log in to start selling</p>
+        <h1>@Setting.Get().ShopName</h1>
+        @if (!string.IsNullOrEmpty(Setting.Get().Address)) { <p>@Setting.Get().Address</p> }
+    </div>
+    <div class="login-card">
+        <h3 class="mb-1">Log in</h3>
+        <p class="text-muted mb-4">Use the email and password from your Admin.</p>
         <form asp-action="Login" asp-controller="Account" method="post">
             <input type="hidden" asp-for="ReturnUrl" />
             <div class="form-group">

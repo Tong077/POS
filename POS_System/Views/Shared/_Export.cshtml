@@ -1,0 +1,6 @@
+@* Excel button for Admin. Usage: <partial name="_Export" model='"products"' /> *@
+@model string
+@if (Me.IsAdmin)
+{
+    <a asp-controller="Export" asp-action="Excel" asp-route-id="@Model" class="btn btn-light" download><i class="fa-regular fa-file-excel mr-2"></i>Excel</a>
+}

@@ -38,6 +38,30 @@ window.postJson = async function (url, data) {
     }
 };
 
+// A friendly "Are you sure?" window. Usage: if (await askConfirm('Clear the cart?', 'More text', 'Clear cart')) { ... }
+// For a form no script is needed: <form data-confirm="Delete all pictures?" data-confirm-button="Delete">
+window.askConfirm = function (title, text, button) {
+    return new Promise(function (resolve) {
+        const box = document.createElement('dialog');
+        box.className = 'confirm-dialog';
+        box.innerHTML = `<form method="dialog"><h4>${escapeHtml(title)}</h4>${text ? `<p>${escapeHtml(text)}</p>` : ''}
+            <div class="form-actions"><button value="no" class="btn btn-light">Cancel</button><button value="yes" class="btn btn-danger">${escapeHtml(button || 'Yes')}</button></div></form>`;
+        box.addEventListener('close', () => { box.remove(); resolve(box.returnValue === 'yes'); });
+        box.addEventListener('click', e => { if (e.target === box) box.close('no'); });
+        document.body.append(box);
+        box.showModal();
+    });
+};
+document.addEventListener('submit', async function (e) {
+    const form = e.target;
+    if (!form.dataset.confirm || form.dataset.confirmed) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!await askConfirm(form.dataset.confirm, '', form.dataset.confirmButton)) return;
+    form.dataset.confirmed = 'yes';
+    form.requestSubmit(e.submitter);
+}, true);
+
 // Run now, or when the page is ready. Works on a full page and inside the drawer.
 window.onPageReady = function (run) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);

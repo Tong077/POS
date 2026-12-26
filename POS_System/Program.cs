@@ -39,6 +39,10 @@ builder.Services.AddSingleton<TelegramService>();
 builder.Services.AddSingleton<ITelegramRepository>(s => s.GetRequiredService<TelegramService>());
 builder.Services.AddHostedService(s => s.GetRequiredService<TelegramService>());
 builder.Services.AddScoped<ICurrencyRepository, CurrencyService>();
+// Used on every page
+builder.Services.AddScoped<ICurrentUserRepository, CurrentUserService>();
+builder.Services.AddScoped<ISearchRepository, SearchService>();
+builder.Services.AddScoped<IExportRepository, ExportService>();
 builder.Services.AddScoped<IApplicationRoleRepository, ApplicationRoleService>();
 builder.Services.AddScoped<IApplyPermissionRepository, ApplyPermissionService>();
 builder.Services.AddScoped<IPermissionRepository, PermissionService>();
@@ -90,6 +94,7 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
+app.UseStatusCodePagesWithReExecute("/Home/Status/{0}"); // a friendly page for a wrong address
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 

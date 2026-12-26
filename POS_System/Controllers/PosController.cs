@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -22,10 +21,11 @@ namespace POS_System.Controllers
         private readonly PosSettings _settings;
         private readonly ISmartRepository _smart;
         private readonly IKhqrRepository _khqr;
+        private readonly ICurrentUserRepository _me;
 
         public PosController(ICustomerRepository customer, EntityConntext context, IPosRepository pos, ICurrencyRepository currency,
             ICashShiftRepository shift, ILogger<PosController> logger, ISettingRepository settings,
-            ISmartRepository smart, IKhqrRepository khqr)
+            ISmartRepository smart, IKhqrRepository khqr, ICurrentUserRepository me)
         {
             _customer = customer;
             _context = context;
@@ -36,6 +36,7 @@ namespace POS_System.Controllers
             _settings = settings.Get();
             _smart = smart;
             _khqr = khqr;
+            _me = me;
         }
 
         // Sale history
@@ -71,7 +72,7 @@ namespace POS_System.Controllers
                 .ToListAsync();
             ViewBag.Settings = _settings;
             ViewBag.Pairs = await _smart.GetPairsAsync();
-            ViewBag.HasShift = await _shift.GetOpenShiftAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!) != null;
+            ViewBag.HasShift = await _shift.GetOpenShiftAsync(_me.Id!) != null;
             return View(new SaleDTO());
         }
 

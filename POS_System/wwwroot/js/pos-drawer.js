@@ -3,7 +3,7 @@
 // If this script does not run, the links still open the full page.
 (function () {
     const FORM_PAGE = /\/(Create|Edit|Delete|Register|Details)(\/|$)/i;
-    let drawer, body, title, opener, busy = false, changed = false, listIsOld = false, request = 0;
+    let drawer, body, foot, title, opener, busy = false, changed = false, listIsOld = false, request = 0;
 
     const isFormLink = a => a.origin === location.origin && !a.target && FORM_PAGE.test(a.pathname);
     const parse = html => new DOMParser().parseFromString(html, 'text/html');
@@ -17,15 +17,17 @@
                     <button type="button" class="drawer-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="drawer-body"></div>
+                <div class="drawer-foot"></div>
             </aside>`);
         drawer = document.getElementById('drawer');
         body = drawer.querySelector('.drawer-body');
+        foot = drawer.querySelector('.drawer-foot');
         title = document.getElementById('drawerTitle');
         drawer.querySelector('.drawer-close').addEventListener('click', close);
         document.getElementById('drawerBack').addEventListener('click', softClose);
         body.addEventListener('input', () => changed = true);
         body.addEventListener('submit', save);
-        body.addEventListener('click', function (e) {
+        drawer.addEventListener('click', function (e) {
             const a = e.target.closest('a[href]');
             if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
             if (isFormLink(a)) { e.preventDefault(); open(a.href); }
@@ -44,7 +46,7 @@
         request++;
         document.body.classList.remove('drawer-open');
         document.getElementById('main-wrapper').inert = false;
-        body.innerHTML = '';
+        body.innerHTML = foot.innerHTML = '';
         changed = false;
         if (listIsOld) refreshList();
         if (opener && opener.isConnected) opener.focus();
@@ -59,6 +61,13 @@
         const scripts = [...content.querySelectorAll('script')];
         scripts.forEach(s => s.remove());
         body.replaceChildren(...content.childNodes);
+        // The buttons (_FormButtons) always stay at the bottom of the drawer
+        const actions = body.querySelector('.form-actions'), form = actions && actions.closest('form');
+        if (form) {
+            form.id = form.id || 'drawerForm';
+            actions.querySelectorAll('button').forEach(b => b.setAttribute('form', form.id)); // they still belong to the form
+        }
+        foot.replaceChildren(...(actions ? [actions] : []));
         scripts.forEach(function (old) { // scripts only run when they are created again
             const s = document.createElement('script');
             s.textContent = old.textContent;
@@ -83,6 +92,7 @@
         document.body.classList.add('drawer-open');
         document.getElementById('main-wrapper').inert = true;
         title.textContent = 'Loading...';
+        foot.innerHTML = '';
         body.innerHTML = '<div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i></div>';
         drawer.focus();
         try {
@@ -104,7 +114,7 @@
         if (busy) return;
         busy = true;
         const form = e.target;
-        const buttons = form.querySelectorAll('button[type="submit"]');
+        const buttons = [...form.elements].filter(b => b.type === 'submit'); // also the ones in the footer
         const data = new FormData(form);
         buttons.forEach(b => b.disabled = true);
         try {

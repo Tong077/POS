@@ -1,10 +1,13 @@
-@using POS_System.Models
-@inject Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> _userManager
 @inject POS_System.Service.IImageRepository Image
 @inject POS_System.Service.ISettingRepository Setting
+@inject POS_System.Service.ICurrencyRepository Currency
 @{
-    var user = await _userManager.GetUserAsync(User);
+    var user = await Me.GetAsync();
     var name = user?.DisplayUsername ?? user?.Email ?? "User";
+    var canView = await Me.CanAsync("View");
+    decimal? rate = null;
+    try { if (canView) { rate = await Currency.GetKhrPerUsdAsync(DateTime.Now); } }
+    catch (InvalidOperationException) { } // no exchange rate yet
 }
 <div class="nav-header">
     <div class="brand-logo">
@@ -19,13 +22,28 @@
 <div class="header">
     <div class="header-content clearfix">
         <div class="nav-control">
-            <div class="hamburger">
+            <div class="hamburger" role="button" tabindex="0" aria-label="Open or close the menu">
                 <span class="toggle-icon"><i class="fa-solid fa-bars"></i></span>
             </div>
         </div>
 
+        @if (canView)
+        {
+            <button type="button" class="top-search" data-open-search>
+                <i class="fa-solid fa-magnifying-glass"></i><span>Search the shop</span><kbd>Ctrl K</kbd>
+            </button>
+        }
+
         <div class="header-right">
             <ul class="clearfix">
+                @if (rate != null)
+                {
+                    <li class="icons top-rate"><a asp-controller="Currency" asp-action="Index" title="Exchange rate today">$1 = @rate.Value.ToString("N0") ៛</a></li>
+                }
+                @if (await Me.CanAsync("Create"))
+                {
+                    <li class="icons top-sale"><a asp-controller="Pos" asp-action="pos" class="btn btn-primary"><i class="fa-solid fa-cart-shopping mr-2"></i>New sale</a></li>
+                }
                 <li class="icons dropdown">
                     <a href="javascript:void(0)" data-toggle="dropdown" aria-expanded="false" aria-label="Low stock">
                         <i class="fa-regular fa-bell"></i>
@@ -41,7 +59,7 @@
                     </div>
                 </li>
                 <li class="icons dropdown">
-                    <div class="user-img c-pointer position-relative" data-toggle="dropdown">
+                    <div class="user-img c-pointer position-relative" data-toggle="dropdown" role="button" tabindex="0" aria-label="My account">
                         <partial name="_Avatar" model="(user?.ImagePath, name, string.Empty)" />
                     </div>
                     <div class="drop-down dropdown-profile animated fadeIn dropdown-menu">

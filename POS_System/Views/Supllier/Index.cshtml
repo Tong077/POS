@@ -1,17 +1,18 @@
-@using Microsoft.AspNetCore.Authorization
-@inject IAuthorizationService AuthorizationService
 @model X.PagedList.IPagedList<POS_System.Models.Supplier>
 @{
     ViewData["Title"] = "Suppliers";
-    var create = await AuthorizationService.AuthorizeAsync(User, "Create");
-    var edit = await AuthorizationService.AuthorizeAsync(User, "Update");
-    var delete = await AuthorizationService.AuthorizeAsync(User, "Delete");
+    var create = await Me.CanAsync("Create");
+    var edit = await Me.CanAsync("Update");
+    var delete = await Me.CanAsync("Delete");
 }
 <div class="card">
     <div class="card-body">
         <div class="table-head">
             <h4 class="card-title">Suppliers</h4>
-            @if (create.Succeeded) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add supplier</a> }
+            <div class="table-buttons">
+                <partial name="_Export" model='"suppliers"' />
+                @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add supplier</a> }
+            </div>
         </div>
         <partial name="_TableSearch" model="Model" />
         <div data-list>
@@ -33,8 +34,8 @@
                                     <td>@item.Email</td>
                                     <td>@item.Address</td>
                                     <td class="row-actions">
-                                        @if (edit.Succeeded) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-SupplierId="@item.SupplierId" aria-label="Edit @item.SupplierName" title="Edit"><i class="fa-solid fa-pen"></i></a> }
-                                        @if (delete.Succeeded) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-SupplierId="@item.SupplierId" aria-label="Delete @item.SupplierName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
+                                        @if (edit) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-SupplierId="@item.SupplierId" aria-label="Edit @item.SupplierName" title="Edit"><i class="fa-solid fa-pen"></i></a> }
+                                        @if (delete) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-SupplierId="@item.SupplierId" aria-label="Delete @item.SupplierName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
                                     </td>
                                 </tr>
                             }

@@ -1,17 +1,15 @@
-@using Microsoft.AspNetCore.Authorization
-@inject IAuthorizationService AuthorizationService
 @model X.PagedList.IPagedList<POS_System.Models.Currency>
 @{
     ViewData["Title"] = "Exchange Rate";
-    var create = await AuthorizationService.AuthorizeAsync(User, "Create");
-    var edit = await AuthorizationService.AuthorizeAsync(User, "Update");
+    var create = await Me.CanAsync("Create");
+    var edit = await Me.CanAsync("Update");
     var currentId = (int?)ViewBag.CurrentId;
 }
 <div class="card">
     <div class="card-body">
         <div class="table-head">
             <h4 class="card-title">Exchange Rate</h4>
-            @if (create.Succeeded) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New rate</a> }
+            @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New rate</a> }
         </div>
         <partial name="_TableSearch" model="Model" />
         <div data-list>
@@ -36,7 +34,7 @@
                                         else if (currency.EffectiveDate > DateTime.Now) { <span class="tag warn">Starts later</span> }
                                         else { <span class="tag">Old</span> }
                                     </td>
-                                    <td>@if (edit.Succeeded) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-CurrencyId="@currency.CurrencyId">Edit</a> }</td>
+                                    <td>@if (edit) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-CurrencyId="@currency.CurrencyId">Edit</a> }</td>
                                 </tr>
                             }
                         </tbody>

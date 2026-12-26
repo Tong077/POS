@@ -1,20 +1,21 @@
-@using Microsoft.AspNetCore.Authorization
 @using POS_System.Models
-@inject IAuthorizationService AuthorizationService
 @model X.PagedList.IPagedList<Sale>
 @{
     ViewData["Title"] = "Sales";
-    var canSell = (await AuthorizationService.AuthorizeAsync(User, "Create")).Succeeded;
-    var canRefund = (await AuthorizationService.AuthorizeAsync(User, "Delete")).Succeeded;
+    var canSell = await Me.CanAsync("Create");
+    var canRefund = await Me.CanAsync("Delete");
 }
 <div class="card">
     <div class="card-body">
         <div class="table-head">
             <h4 class="card-title">Sales</h4>
-            @if (canSell)
-            {
-                <a asp-action="pos" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New sale</a>
-            }
+            <div class="table-buttons">
+                <partial name="_Export" model='"sales"' />
+                @if (canSell)
+                {
+                    <a asp-action="pos" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New sale</a>
+                }
+            </div>
         </div>
         <partial name="_TableSearch" model="Model" />
         <div data-list>

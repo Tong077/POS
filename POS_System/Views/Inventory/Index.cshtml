@@ -1,16 +1,17 @@
-@using Microsoft.AspNetCore.Authorization
-@inject IAuthorizationService AuthorizationService
 @model X.PagedList.IPagedList<POS_System.Models.Inventory>
 @{
     ViewData["Title"] = "Inventory";
-    var edit = await AuthorizationService.AuthorizeAsync(User, "Update");
-    var create = await AuthorizationService.AuthorizeAsync(User, "Create");
+    var edit = await Me.CanAsync("Update");
+    var create = await Me.CanAsync("Create");
 }
 <div class="card">
     <div class="card-body">
         <div class="table-head">
             <h4 class="card-title">Inventory</h4>
-            @if (create.Succeeded) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add stock</a> }
+            <div class="table-buttons">
+                <partial name="_Export" model='"inventory"' />
+                @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add stock</a> }
+            </div>
         </div>
         <partial name="_TableSearch" model="Model" />
         <div data-list>
@@ -34,7 +35,7 @@
                                     <td>@item.LastUpdated.ToString("dd MMM yyyy HH:mm")</td>
                                     <td class="row-actions">
                                         <a asp-action="History" asp-route-productId="@item.ProductId" class="btn btn-sm btn-light">History</a>
-                                        @if (edit.Succeeded) { <a asp-action="Edit" asp-route-id="@item.ProductId" class="btn btn-sm btn-primary">Correct stock</a> }
+                                        @if (edit) { <a asp-action="Edit" asp-route-id="@item.ProductId" class="btn btn-sm btn-primary">Correct stock</a> }
                                     </td>
                                 </tr>
                             }

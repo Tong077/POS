@@ -1,0 +1,16 @@
+@* Menu at the bottom of the screen, only on phones and tablets *@
+@{
+    var page = $"{ViewContext.RouteData.Values["controller"]}/{ViewContext.RouteData.Values["action"]}";
+    var canSell = await Me.CanAsync("Create");
+    string? Now(string name) => string.Equals(page, name, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+}
+@if (await Me.CanAsync("View"))
+{
+    <nav class="bottom-nav" aria-label="Quick menu">
+        <a asp-controller="Home" asp-action="Index" aria-current="@Now("Home/Index")"><i class="icon-speedometer"></i>Home</a>
+        <a asp-controller="Product" asp-action="Index" aria-current="@Now("Product/Index")"><i class="icon-tag"></i>Products</a>
+        @if (canSell) { <a asp-controller="Pos" asp-action="pos" class="sell" aria-current="@Now("Pos/pos")"><i class="icon-basket-loaded"></i>Sell</a> }
+        <a asp-controller="Pos" asp-action="Index" aria-current="@Now("Pos/Index")"><i class="icon-docs"></i>Sales</a>
+        <button type="button" id="openMenu"><i class="icon-menu"></i>Menu</button>
+    </nav>
+}

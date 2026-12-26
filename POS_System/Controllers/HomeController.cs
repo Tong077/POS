@@ -46,5 +46,15 @@ namespace POS_System.Controllers
         [IgnoreAntiforgeryToken]
         [ResponseCache(NoStore = true)]
         public IActionResult Error() => View("Error");
+
+        // Wrong address or a record that was deleted
+        [AllowAnonymous]
+        [IgnoreAntiforgeryToken]
+        [ResponseCache(NoStore = true)]
+        public IActionResult Status(int id)
+        {
+            ViewBag.NotFound = id == 404;
+            return View("Error");
+        }
     }
 }

@@ -1,5 +1,4 @@
 using X.PagedList;
-using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Helpers;
@@ -12,21 +11,21 @@ namespace POS_System.Service
     {
         private readonly EntityConntext entityConntext;
         private readonly ICurrencyRepository _currency;
-        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly ICurrentUserRepository _me;
         private readonly ILogger<InventoryService> _logger;
         private readonly PosSettings _settings;
 
-        public InventoryService(EntityConntext entityConntext, ICurrencyRepository currency, IHttpContextAccessor httpContextAccessor,
+        public InventoryService(EntityConntext entityConntext, ICurrencyRepository currency, ICurrentUserRepository me,
             ILogger<InventoryService> logger, ISettingRepository settings)
         {
             this.entityConntext = entityConntext;
             _currency = currency;
-            _httpContextAccessor = httpContextAccessor;
+            _me = me;
             _logger = logger;
             _settings = settings.Get();
         }
 
-        private string? CurrentUserId => _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        private string? CurrentUserId => _me.Id;
 
         private void AddMovement(int productId, string type, decimal quantity, decimal stockAfter, string? note)
         {

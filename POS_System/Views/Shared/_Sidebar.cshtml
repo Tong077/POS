@@ -1,8 +1,6 @@
-@using Microsoft.AspNetCore.Authorization
-@inject IAuthorizationService AuthorizationService
 @{
-    var canView = (await AuthorizationService.AuthorizeAsync(User, "View")).Succeeded;
-    var canCreate = (await AuthorizationService.AuthorizeAsync(User, "Create")).Succeeded;
+    var canView = await Me.CanAsync("View");
+    var canCreate = await Me.CanAsync("Create");
 }
 <div class="nk-sidebar">
     <div class="nk-nav-scroll">

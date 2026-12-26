@@ -1,6 +1,4 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using POS_System.Helpers;
 using POS_System.Models;
@@ -12,24 +10,24 @@ namespace POS_System.Controllers
     public class ShiftController : Controller
     {
         private readonly ICashShiftRepository _shift;
-        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ICurrentUserRepository _me;
         private readonly ISettingRepository _setting;
         private readonly ITelegramRepository _telegram;
-        public ShiftController(ICashShiftRepository shift, UserManager<ApplicationUser> userManager, ISettingRepository setting, ITelegramRepository telegram)
+        public ShiftController(ICashShiftRepository shift, ICurrentUserRepository me, ISettingRepository setting, ITelegramRepository telegram)
         {
             _shift = shift;
-            _userManager = userManager;
+            _me = me;
             _setting = setting;
             _telegram = telegram;
         }
 
-        private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        private string UserId => _me.Id!;
 
         // Admin sees every shift, a cashier sees only their own
         public async Task<IActionResult> Index()
         {
             ViewBag.OpenShift = await _shift.GetOpenShiftAsync(UserId);
-            var shifts = await _shift.GetAllAsync(User.IsInRole("Admin") ? null : UserId);
+            var shifts = await _shift.GetAllAsync(_me.IsAdmin ? null : UserId);
             return View("Index", this.ToPage(shifts, s => $"{s.CashierName} {s.Note} {s.OpenedAt:dd MMM yyyy}"));
         }
 
@@ -38,7 +36,7 @@ namespace POS_System.Controllers
         {
             if (!ModelState.IsValid) { this.ToastError("Please enter valid amounts."); return RedirectToAction("Index"); }
 
-            var user = await _userManager.GetUserAsync(User);
+            var user = await _me.GetAsync();
             var (success, error) = await _shift.OpenAsync(UserId, user?.DisplayUsername ?? user?.Email, openingUSD, openingKHR);
             if (!success) { this.ToastError(error!); return RedirectToAction("Index"); }
 

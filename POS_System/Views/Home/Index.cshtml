@@ -1,6 +1,4 @@
 @using POS_System.Models.DTO
-@using Microsoft.AspNetCore.Authorization
-@inject IAuthorizationService AuthorizationService
 @{
     ViewData["Title"] = "Dashboard";
     var reorder = (List<ReorderSuggestion>)ViewBag.Reorder;
@@ -8,8 +6,25 @@
     var forecast = (SalesForecast?)ViewBag.Forecast;
     var steps = (List<SetupStep>)ViewBag.Steps;
     var next = steps.FirstOrDefault(s => !s.Done);
-    var canSetup = (await AuthorizationService.AuthorizeAsync(User, "Create")).Succeeded;
+    var canSetup = await Me.CanAsync("Create");
+    var me = await Me.GetAsync();
+    var hour = DateTime.Now.Hour;
+    var hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
+<div class="hello">
+    <div>
+        <h3>@hello, @(me?.DisplayUsername ?? me?.Email)</h3>
+        <p>@DateTime.Now.ToString("dddd, dd MMMM yyyy")</p>
+    </div>
+    @if (canSetup)
+    {
+        <div class="hello-buttons">
+            <a asp-controller="Product" asp-action="Create" class="btn btn-light"><i class="icon-tag"></i>Add product</a>
+            <a asp-controller="Inventory" asp-action="Create" class="btn btn-light"><i class="icon-layers"></i>Add stock</a>
+            <a asp-controller="Customer" asp-action="Create" class="btn btn-light"><i class="icon-people"></i>Add customer</a>
+        </div>
+    }
+</div>
 @if (canSetup && next != null)
 {
     <div class="card">

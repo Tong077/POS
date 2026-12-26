@@ -4,5 +4,6 @@
         <i class="fa-solid fa-lock"></i>
         <h4>You do not have permission for this page</h4>
         <p>Please ask your Admin to give you access.</p>
+        @if (await Me.CanAsync("View")) { <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Back to dashboard</a> }
     </div>
 </div>

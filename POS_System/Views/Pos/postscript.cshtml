@@ -27,6 +27,15 @@
     const $id = id => document.getElementById(id);
     const search = $id('searchInput');
 
+    // Keep the cart when the cashier opens another page or refreshes. Every user has their own cart
+    const cartKey = 'cart-' + @Json.Serialize(Me.Id);
+    try {
+        JSON.parse(sessionStorage.getItem(cartKey) || '[]').forEach(([id, qty]) => {
+            const p = products.find(x => x.id === id);
+            if (p && Math.min(qty, p.stock) > 0) cart.set(id, Math.min(qty, p.stock));
+        });
+    } catch { sessionStorage.removeItem(cartKey); }
+
     const convert = (amount, from, to) => from === to ? amount : to === 'KHR' ? amount * rate : amount / rate;
     const round = (amount, cur) => cur === 'KHR' ? Math.round(amount + 1e-7) : Math.round(amount * 100 + 1e-7) / 100;
     const money = (amount, cur) => cur === 'KHR'
@@ -82,6 +91,9 @@
             </div>`;
         }).join('') || '<div class="empty-state p-3">Tap a product to add it</div>';
         $id('cartCount').textContent = count;
+        sessionStorage.setItem(cartKey, JSON.stringify([...cart]));
+        $id('cartBar').innerHTML = `<span>${count} item(s)</span><strong>${money(t.total, currency)}</strong><span>See cart <i class="fa-solid fa-chevron-down"></i></span>`;
+        showCartBar();
         $id('subTotal').textContent = money(t.sub, currency);
         $id('taxRow').style.display = taxPercent > 0 ? '' : 'none';
         $id('taxAmount').textContent = money(t.tax, currency);
@@ -106,6 +118,12 @@
         $id('pairs').innerHTML = best.length ? '<small>Often bought together</small>' + best.map(p =>
             `<button type="button" class="chip" data-id="${p.id}">+ ${escapeHtml(p.name)}</button>`).join('') : '';
     }
+
+    // Phone: the cart is under the products, so a bar shows the total
+    let cartOnScreen = false;
+    const showCartBar = () => $id('cartBar').hidden = cartOnScreen || cart.size === 0;
+    new IntersectionObserver(e => { cartOnScreen = e[e.length - 1].isIntersecting; showCartBar(); }).observe($id('cart'));
+    $id('cartBar').addEventListener('click', () => $id('cart').scrollIntoView({ behavior: 'smooth' }));
 
     function drawChange(t) {
         t = t || totals();
@@ -219,7 +237,9 @@
         $id('paidKHR').value = currency === 'KHR' ? total : '';
         drawChange();
     });
-    $id('clearCart').addEventListener('click', reset);
+    $id('clearCart').addEventListener('click', async () => {
+        if (cart.size === 0 || await askConfirm('Clear the cart?', 'All products in this cart will be removed.', 'Clear cart')) reset();
+    });
     $id('payButton').addEventListener('click', pay);
     $id('khqrPaid').addEventListener('click', save);
     $id('usePoints').addEventListener('click', () => { usePoints = !usePoints; drawCart(); });
