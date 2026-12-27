@@ -44,6 +44,15 @@ namespace POS_System.Controllers
                 return View("Create", validCategories);
             }
 
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var category in validCategories)
+            {
+                category.CategoryName = category.CategoryName.Trim();
+                if (names.Add(category.CategoryName) && !await _categoryRepository.NameExists(category.CategoryName)) continue;
+                ModelState.AddModelError("", $"The category \"{category.CategoryName}\" already exists.");
+                return View("Create", validCategories);
+            }
+
             var result = await _categoryRepository.addnew(validCategories);
             if (result)
             {
@@ -68,6 +77,12 @@ namespace POS_System.Controllers
         {
             if (!ModelState.IsValid)
             {
+                return View("Edit", category);
+            }
+            category.CategoryName = category.CategoryName.Trim();
+            if (await _categoryRepository.NameExists(category.CategoryName, category.CategoryId))
+            {
+                ModelState.AddModelError("CategoryName", "Another category already uses this name.");
                 return View("Edit", category);
             }
             if (await _categoryRepository.update(category))

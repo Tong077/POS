@@ -141,6 +141,8 @@ namespace POS_System.Controllers
         {
             if (customer == null || !ModelState.IsValid || string.IsNullOrWhiteSpace(customer.CustomerName))
                 return Json(new { success = false, message = "Please enter the customer name." });
+            if (await _customer.PhoneExists(customer.Phone))
+                return Json(new { success = false, message = "Another customer already uses this phone number." });
 
             try
             {

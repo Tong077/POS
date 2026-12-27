@@ -7,7 +7,7 @@ window.notify = function (type, message) {
         newestOnTop: true,
         preventDuplicates: true,
         escapeHtml: true,
-        positionClass: 'toast-top-right',
+        positionClass: innerWidth >= 992 ? 'toast-bottom-center' : 'toast-top-right',
         timeOut: type === 'error' || type === 'warning' ? 6000 : 3000
     };
     toastr[type](message);

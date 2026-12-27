@@ -50,6 +50,16 @@ namespace POS_System.Controllers
                 ModelState.AddModelError("", "Please enter at least one valid supplier.");
                 return View("Create", suppliers);
             }
+
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var supplier in validSuppliers)
+            {
+                supplier.SupplierName = supplier.SupplierName.Trim();
+                if (names.Add(supplier.SupplierName) && !await _supplierRepository.NameExists(supplier.SupplierName)) continue;
+                ModelState.AddModelError("", $"The supplier \"{supplier.SupplierName}\" already exists.");
+                return View("Create", validSuppliers);
+            }
+
             var result = await _supplierRepository.Addrang(validSuppliers);
             if (result)
             {
@@ -74,6 +84,12 @@ namespace POS_System.Controllers
         {
             if (!ModelState.IsValid)
             {
+                return View("Edit", supplier);
+            }
+            supplier.SupplierName = supplier.SupplierName.Trim();
+            if (await _supplierRepository.NameExists(supplier.SupplierName, supplier.SupplierId))
+            {
+                ModelState.AddModelError("SupplierName", "Another supplier already uses this name.");
                 return View("Edit", supplier);
             }
             var result = await _supplierRepository.Update(supplier);

@@ -6,6 +6,7 @@ namespace POS_System.Service
     {
         Task<Product?> GetById(int ProductId);
         Task<IEnumerable<Product>> GetAll();
+        Task<bool> NameExists(string name, int exceptProductId);
         Task<bool> BarcodeExists(string barcode, int exceptProductId);
         Task<bool> Create(Product product);
         Task<bool> update(Product product);

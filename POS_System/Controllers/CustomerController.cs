@@ -38,6 +38,11 @@ namespace POS_System.Controllers
                 this.ToastWarning("Please check the form and try again.");
                 return View("Create", custmer);
             }
+            if (await _customer.PhoneExists(custmer.Phone))
+            {
+                ModelState.AddModelError("Phone", "Another customer already uses this phone number.");
+                return View("Create", custmer);
+            }
             var cus = await _customer.addnew(custmer);
             if (cus)
             {
@@ -61,6 +66,11 @@ namespace POS_System.Controllers
             if (!ModelState.IsValid)
             {
                 this.ToastWarning("Please check the form and try again.");
+                return View("Edit", customer);
+            }
+            if (await _customer.PhoneExists(customer.Phone, customer.CustomerId))
+            {
+                ModelState.AddModelError("Phone", "Another customer already uses this phone number.");
                 return View("Edit", customer);
             }
             var cus = await _customer.update(customer);

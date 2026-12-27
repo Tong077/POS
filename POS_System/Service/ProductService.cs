@@ -85,6 +85,14 @@ namespace POS_System.Service
             return await entityConntext.products.AnyAsync(p => p.Barcode == barcode && p.ProductId != exceptProductId);
         }
 
+        public async Task<bool> NameExists(string name, int exceptProductId)
+        {
+            var same = entityConntext.products.Where(p => p.ProductName == name);
+            // An old record that keeps its own name can still be edited
+            if (await same.AnyAsync(p => p.ProductId == exceptProductId)) return false;
+            return await same.AnyAsync();
+        }
+
         public async Task<bool> update(Product product)
         {
             entityConntext.products.Update(product);

@@ -48,6 +48,14 @@ namespace POS_System.Service
             return await cate;
         }
 
+        public async Task<bool> NameExists(string name, int exceptCategoryId = 0)
+        {
+            var same = entity.categories.Where(c => c.CategoryName == name);
+            // An old record that keeps its own name can still be edited
+            if (await same.AnyAsync(c => c.CategoryId == exceptCategoryId)) return false;
+            return await same.AnyAsync();
+        }
+
         public async Task<bool> update(Category category)
         {
             entity.categories.Update(category);

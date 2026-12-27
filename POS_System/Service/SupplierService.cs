@@ -49,6 +49,14 @@ namespace POS_System.Service
             return supplier;
         }
 
+        public async Task<bool> NameExists(string name, int exceptSupplierId = 0)
+        {
+            var same = context.suppliers.Where(s => s.SupplierName == name);
+            // An old record that keeps its own name can still be edited
+            if (await same.AnyAsync(s => s.SupplierId == exceptSupplierId)) return false;
+            return await same.AnyAsync();
+        }
+
         public async Task<bool> Update(Supplier supplier)
         {
             context.suppliers.Update(supplier);

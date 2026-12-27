@@ -22,6 +22,13 @@
     document.addEventListener('click', function (e) { // click outside closes it
         if (!big() && wrapper.classList.contains('menu-toggle') && !e.target.closest('.nk-sidebar, .nav-control')) wrapper.classList.remove('menu-toggle');
     });
+    // The template marks the menu item of this page when the page is ready. Scroll the menu to show it
+    $(function () {
+        const nav = document.querySelector('.nk-nav-scroll'), active = nav && nav.querySelector('#menu li.active > a');
+        if (!active) return;
+        const item = active.getBoundingClientRect(), box = nav.getBoundingClientRect();
+        if (item.bottom > box.bottom) nav.scrollTop += item.top - box.top - box.height / 2;
+    });
     // Names for the small menu
     document.querySelectorAll('#menu a').forEach(a => a.title = a.textContent.trim());
 

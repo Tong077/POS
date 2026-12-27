@@ -301,6 +301,22 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 body:not(.menu-ready) .nk-sidebar, body:not(.menu-ready) .nav-header, body:not(.menu-ready) .header, body:not(.menu-ready) .content-body, body:not(.menu-ready) .footer { transition: none !important; }
 @media (max-width: 991px) { body:not(.menu-ready) .nk-sidebar { left: -100%; } }
 
+/* A long file name stays inside its box, before the Browse button */
+.custom-file-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 90px; }
+
+/* The buttons of a row are always visible, also when the table is wider than the screen */
+@media (min-width: 576px) {
+    .table-responsive .row-actions, .table-responsive .table thead th:last-child { position: sticky; right: 0; }
+    .table-responsive .row-actions { background: #fff; box-shadow: inset 0 -1px var(--pos-line); }
+    .table-responsive .table tbody tr:last-child .row-actions { box-shadow: none; }
+    .table-responsive .table tbody tr:hover .row-actions { background: #fafaff; }
+}
+@media (min-width: 992px) and (max-width: 1240px) { .table td, .table thead th { padding-left: 9px; padding-right: 9px; } }
+
+/* Messages are at the bottom on a big screen, so they do not cover the top bar */
+#toast-container.toast-bottom-center { bottom: 18px; }
+#toast-container.toast-bottom-center > div { width: 340px; }
+
 /* Search window and "Are you sure?" window */
 dialog { border: 0; padding: 0; color: var(--pos-text); box-shadow: 0 24px 70px rgba(43, 47, 66, .3); }
 dialog::backdrop { background: rgba(43, 47, 66, .45); }

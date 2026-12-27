@@ -45,6 +45,18 @@ namespace POS_System.Service
             return await cus;
         }
 
+        public async Task<bool> PhoneExists(string? phone, int exceptCustomerId = 0)
+        {
+            // "012 345-678" and "012345678" are the same phone
+            var number = phone?.Replace(" ", "").Replace("-", "");
+            if (string.IsNullOrEmpty(number)) return false;
+
+            var same = entity.customers.Where(c => c.Phone != null && c.Phone.Replace(" ", "").Replace("-", "") == number);
+            // An old customer that keeps their own phone can still be edited
+            if (await same.AnyAsync(c => c.CustomerId == exceptCustomerId)) return false;
+            return await same.AnyAsync();
+        }
+
         public async Task<bool> update(Customer customer)
         {
             entity.customers.Update(customer);

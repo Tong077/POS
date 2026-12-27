@@ -134,6 +134,7 @@ namespace POS_System.Controllers
         private async Task ValidateProduct(Product product)
         {
             if (string.IsNullOrWhiteSpace(product.ProductName)) ModelState.AddModelError("ProductName", "Please enter the product name.");
+            else if (await _product.NameExists(product.ProductName, product.ProductId)) ModelState.AddModelError("ProductName", "Another product already uses this name.");
             if (product.Price == null) ModelState.AddModelError("Price", "Please enter the price.");
             if (!MoneyHelper.IsValidCurrency(product.Currency)) ModelState.AddModelError("Currency", "Please select USD or KHR.");
             if (product.Barcode != null && await _product.BarcodeExists(product.Barcode, product.ProductId))

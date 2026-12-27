@@ -11,6 +11,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="~/quixlab-bootstrap-main/theme/images/favicon.png">
     <title>Receipt #@Model.SaleID</title>
     <style>
         body { font-family: "Segoe UI", "Khmer UI", "Leelawadee UI", sans-serif; font-size: 13px; color: #000; background: #eef0f6; margin: 0; padding: 20px; }
@@ -68,7 +69,15 @@
         <div class="line"></div>
         @if (shop.PointsOn && Model.Customer != null)
         {
-            <div class="row"><span>Points from this sale</span><span>+@Model.PointsEarned</span></div>
+            @if (Model.Status == POS_System.Models.SaleStatus.Refunded)
+            {
+                @if (Model.PointsEarned > 0) { <div class="row"><span>Points taken back</span><span>-@Model.PointsEarned</span></div> }
+                @if (Model.PointsUsed > 0) { <div class="row"><span>Points given back</span><span>+@Model.PointsUsed</span></div> }
+            }
+            else
+            {
+                <div class="row"><span>Points from this sale</span><span>+@Model.PointsEarned</span></div>
+            }
             <div class="row"><span>Your points now</span><span>@Model.Customer.Points.ToString("N0")</span></div>
             <div class="line"></div>
         }
