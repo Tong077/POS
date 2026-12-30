@@ -7,20 +7,20 @@
     <title>@ViewData["Title"] - @Setting.Get().ShopName</title>
     <partial name="_csslink" />
 </head>
-<body>
+<body class="with-menu">
     <div id="main-wrapper" class="show">
         <partial name="_Nave" />
-        <partial name="_Sidebar" />
 
         <div class="content-body">
-            <div class="container-fluid mt-3">
+            <div class="container-fluid">
                 @RenderBody()
             </div>
         </div>
 
         <partial name="_Footer" />
+        <partial name="_BottomNav" />
     </div>
-    <partial name="_BottomNav" />
+    <partial name="_MoreMenu" />
     <partial name="_Search" />
 
     <partial name="_script" />

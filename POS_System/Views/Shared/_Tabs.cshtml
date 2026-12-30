@@ -1,0 +1,19 @@
+@* Buttons between pages that belong together. Usage: <partial name="_Tabs" model='"stock"' /> *@
+@model string
+@{
+    (string Text, string Controller, string Action)[] tabs = Model switch
+    {
+        "products" => new[] { ("Products", "Product", "Index"), ("Categories", "Category", "Index"), ("Suppliers", "Supllier", "Index") },
+        "stock" => new[] { ("In stock", "Inventory", "Index"), ("What to order", "Inventory", "Reorder"), ("History", "Inventory", "History") },
+        "people" => new[] { ("Users", "Account", "Index"), ("Permissions", "ApplyPermission", "Index"), ("Roles", "Roles", "Index"), ("Permission names", "Permission", "Index") },
+        _ => new (string, string, string)[0]
+    };
+    bool Now(string controller, string action) => string.Equals(controller, ViewContext.RouteData.Values["controller"]?.ToString(), StringComparison.OrdinalIgnoreCase)
+        && string.Equals(action, ViewContext.RouteData.Values["action"]?.ToString(), StringComparison.OrdinalIgnoreCase);
+}
+<nav class="tabs" aria-label="Pages in this group">
+    @foreach (var tab in tabs)
+    {
+        <a href="@Url.Action(tab.Action, tab.Controller)" aria-current="@(Now(tab.Controller, tab.Action) ? "page" : null)">@tab.Text</a>
+    }
+</nav>

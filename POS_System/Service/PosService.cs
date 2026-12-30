@@ -278,10 +278,13 @@ namespace POS_System.Service
         }
 
         // search: sale number, customer, cashier, product or payment
-        public async Task<IPagedList<Sale>> GetSalesPageAsync(string search, int page, int pageSize)
+        public async Task<IPagedList<Sale>> GetSalesPageAsync(string? show, string search, int page, int pageSize)
         {
             var isNumber = int.TryParse(search.TrimStart('#'), out var saleId);
+            var today = DateTime.Today;
             return await _context.sales.AsNoTracking()
+                .Where(s => show != "today" || s.SaleDate >= today)
+                .Where(s => show != "refunded" || s.Status == SaleStatus.Refunded)
                 .Include(s => s.Customer)
                 .Include(s => s.ApplicationUser)
                 .Include(s => s.SaleDetails!)

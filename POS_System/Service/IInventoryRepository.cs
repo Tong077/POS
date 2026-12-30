@@ -15,7 +15,7 @@ namespace POS_System.Service
         Task<(bool Success, string? Error)> UpdateInventoryAsync(int productId, decimal newStockQuantity, decimal newCostPrice, string newCurrency, byte[]? rowVersion, string? note);
         Task<Inventory?> GetInventoryByIdAsync(int productId);
         Task<bool> Checkstock(int productId, decimal quantity);
-        Task<IPagedList<StockMovement>> GetMovementsAsync(int? productId, string search, int page, int pageSize);
+        Task<IPagedList<StockMovement>> GetMovementsAsync(int? productId, string? type, string search, int page, int pageSize);
         Task<List<ReorderSuggestion>> GetReorderSuggestionsAsync();
     }
 }

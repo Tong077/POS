@@ -40,9 +40,14 @@ namespace POS_System.Controllers
         }
 
         // Sale history
-        public async Task<IActionResult> Index()
+        // show = "today" or "refunded", from the buttons above the list
+        public async Task<IActionResult> Index(string? show)
         {
-            return View("Index", await _pos.GetSalesPageAsync(Request.GetSearch(), Request.GetPage(), Request.GetPageSize()));
+            ViewBag.Show = show;
+            var (count, revenue) = await _pos.GetTodayAsync();
+            ViewBag.TodayCount = count;
+            ViewBag.TodayRevenue = revenue;
+            return View("Index", await _pos.GetSalesPageAsync(show, Request.GetSearch(), Request.GetPage(), Request.GetPageSize()));
         }
 
         [HttpGet]

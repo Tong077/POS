@@ -10,14 +10,17 @@ namespace POS_System.Controllers
     public class SupllierController : Controller
     {
         private readonly ISupplierRepository _supplierRepository;
-        public SupllierController(ISupplierRepository supplierRepository)
+        private readonly IProductRepository _product;
+        public SupllierController(ISupplierRepository supplierRepository, IProductRepository product)
         {
+            _product = product;
             _supplierRepository = supplierRepository;
         }
         public async Task<IActionResult> Index()
         {
             var result = await _supplierRepository.GetAll();
-            return View("Index", this.ToPage(result.OrderBy(s => s.SupplierId), s => $"{s.SupplierName} {s.Phone} {s.Email} {s.Address}"));
+            ViewBag.Counts = (await _product.GetAll()).GroupBy(p => p.Supplier?.SupplierId ?? p.SupplierId ?? 0).ToDictionary(g => g.Key, g => g.Count());
+            return View("Index", this.ToPage(result.OrderBy(s => s.SupplierName), s => $"{s.SupplierName} {s.Phone} {s.Email} {s.Address}"));
         }
 
         [Authorize(Policy = "Create")]

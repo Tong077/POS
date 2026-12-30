@@ -4,7 +4,6 @@
     <div class="card-body">
         <h4 class="card-title">Edit role</h4>
         <form asp-action="Update" asp-controller="Roles" method="post">
-            <input type="hidden" asp-for="Id" />
             <input type="hidden" asp-for="RoleId" />
             <partial name="_Form" />
             <partial name="_FormButtons" model='("Save role", false)' />

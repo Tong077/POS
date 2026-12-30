@@ -5266,3 +5266,7 @@ wwwroot\quixlab-bootstrap-main\theme\ui-progressbar.html
 wwwroot\quixlab-bootstrap-main\theme\ui-tab.html
 wwwroot\quixlab-bootstrap-main\theme\ui-typography.html
 wwwroot\quixlab-bootstrap-main\theme\widgets.html
+wwwroot\js\pos-drawer.js
+wwwroot\js\pos-layout.js
+wwwroot\js\pos-ui.js
+wwwroot\css\pos-theme.css

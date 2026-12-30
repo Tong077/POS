@@ -4,6 +4,9 @@
     var reorder = (List<ReorderSuggestion>)ViewBag.Reorder;
     var tips = (List<SmartTip>)ViewBag.Tips;
     var forecast = (SalesForecast?)ViewBag.Forecast;
+    var week = (List<DaySales>)ViewBag.Week;
+    var best = Math.Max(week.Max(d => d.Total), 1);
+    var more = week[6].Total - week[5].Total; // today against yesterday
     var steps = (List<SetupStep>)ViewBag.Steps;
     var next = steps.FirstOrDefault(s => !s.Done);
     var canSetup = await Me.CanAsync("Create");
@@ -12,19 +15,18 @@
     var hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 <div class="hello">
-    <div>
-        <h3>@hello, @(me?.DisplayUsername ?? me?.Email)</h3>
-        <p>@DateTime.Now.ToString("dddd, dd MMMM yyyy")</p>
-    </div>
-    @if (canSetup)
-    {
-        <div class="hello-buttons">
-            <a asp-controller="Product" asp-action="Create" class="btn btn-light"><i class="icon-tag"></i>Add product</a>
-            <a asp-controller="Inventory" asp-action="Create" class="btn btn-light"><i class="icon-layers"></i>Add stock</a>
-            <a asp-controller="Customer" asp-action="Create" class="btn btn-light"><i class="icon-people"></i>Add customer</a>
-        </div>
-    }
+    <h3>@hello@(string.IsNullOrEmpty(me?.DisplayUsername) ? "" : ", " + me.DisplayUsername)@(canSetup ? ". What do you want to do?" : "")</h3>
+    <p>@DateTime.Now.ToString("dddd, dd MMMM yyyy")</p>
 </div>
+@if (canSetup)
+{
+    <div class="big-actions">
+        <a asp-controller="Pos" asp-action="pos" class="sell-tile"><i class="icon-basket-loaded"></i><span><strong>Sell</strong>Start a new sale</span></a>
+        <a asp-controller="Inventory" asp-action="Create" class="go-tile"><i class="icon-layers"></i><span><strong>Add stock</strong>New goods arrived</span></a>
+        <a asp-controller="Product" asp-action="Create" class="tint-0"><i class="icon-tag"></i><span><strong>Add product</strong>Something new to sell</span></a>
+        <a asp-controller="Shift" asp-action="Index" class="tint-2"><i class="icon-wallet"></i><span><strong>Cash drawer</strong>Open or close your shift</span></a>
+    </div>
+}
 @if (canSetup && next != null)
 {
     <div class="card">
@@ -45,73 +47,60 @@
         </div>
     </div>
 }
-<div class="row">
-    <div class="col-xl-3 col-sm-6">
-        <div class="card stat-card gradient-1"><div class="card-body">
-            <h3 class="card-title">Sales today</h3>
-            <h2>@MoneyHelper.Format(ViewBag.TodayRevenue, "USD")</h2><p>@ViewBag.TodayCount sale(s)</p>
-            <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
-        </div></div>
-    </div>
-    <div class="col-xl-3 col-sm-6">
-        <div class="card stat-card gradient-2"><div class="card-body">
-            <h3 class="card-title">Profit this month</h3>
-            <h2 id="thisMonthProfit">-</h2><p>Sales minus cost</p>
-            <i class="fa-solid fa-money-bill-1" aria-hidden="true"></i>
-        </div></div>
-    </div>
-    <div class="col-xl-3 col-sm-6">
-        <div class="card stat-card gradient-3"><div class="card-body">
-            <h3 class="card-title">Need to reorder</h3>
-            <h2>@reorder.Count</h2><p><a asp-controller="Inventory" asp-action="Reorder">See the list</a></p>
-            <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>
-        </div></div>
-    </div>
-    <div class="col-xl-3 col-sm-6">
-        <div class="card stat-card gradient-4"><div class="card-body">
-            <h3 class="card-title">Customers</h3>
-            <h2>@ViewBag.CustomerCount</h2><p><a asp-controller="Customer" asp-action="Index">Open customers</a></p>
-            <i class="fa-solid fa-users" aria-hidden="true"></i>
-        </div></div>
-    </div>
+<div class="home-grid">
+    <div class="card"><div class="card-body">
+        <h4 class="card-title">Things to do today</h4>
+        @if (tips.Count == 0)
+        {
+            <p class="mb-0">Everything looks good. New tips come when you have more sales.</p>
+        }
+        else
+        {
+            <ul class="tips">
+                @foreach (var tip in tips)
+                {
+                    <li class="@tip.Level">
+                        <i class="@tip.Icon" aria-hidden="true"></i>
+                        <div>@tip.Text</div>
+                        @if (tip.Url != null) { <a href="@Url.Content(tip.Url)" class="btn btn-dark">@tip.LinkText</a> }
+                    </li>
+                }
+            </ul>
+        }
+    </div></div>
+
+    <div class="card"><div class="card-body">
+        <div class="today">
+            <div><h4>Sales today</h4><strong>@MoneyHelper.Format(ViewBag.TodayRevenue, "USD")</strong></div>
+            <p><b>@ViewBag.TodayCount sale(s)</b><br />
+                @if (more > 0) { <text>@MoneyHelper.Format(more, "USD") more than yesterday</text> }
+                else if (week[5].Total > 0) { <text>Yesterday: @MoneyHelper.Format(week[5].Total, "USD")</text> }
+            </p>
+        </div>
+        <div class="week" role="img" aria-label="Sales in the last 7 days: @string.Join(", ", week.Select(d => d.Date.ToString("dddd") + " " + MoneyHelper.Format(d.Total, "USD")))">
+            @foreach (var day in week)
+            {
+                <div class="@(day == week[6] ? "now" : "")" title="@day.Date.ToString("dddd, dd MMM"): @MoneyHelper.Format(day.Total, "USD")">
+                    <span>$@day.Total.ToString("N0")</span>
+                    <i style="height: @((day.Total / best * 130).ToString("0", System.Globalization.CultureInfo.InvariantCulture))px"></i>
+                    <span>@(day == week[6] ? "Today" : day.Date.ToString("ddd"))</span>
+                </div>
+            }
+        </div>
+    </div></div>
 </div>
-<div class="row">
-    <div class="col-xl-8">
-        <div class="card"><div class="card-body">
-            <h4 class="card-title">Today's tips</h4>
-            @if (tips.Count == 0)
-            {
-                <p class="mb-0">Everything looks good. New tips come when you have more sales.</p>
-            }
-            else
-            {
-                <ul class="tips">
-                    @foreach (var tip in tips)
-                    {
-                        <li class="@tip.Level">
-                            <i class="@tip.Icon" aria-hidden="true"></i>
-                            <div>@tip.Text @if (tip.Url != null) { <a href="@Url.Content(tip.Url)">@tip.LinkText</a> }</div>
-                        </li>
-                    }
-                </ul>
-            }
-        </div></div>
-    </div>
-    <div class="col-xl-4">
-        <div class="card"><div class="card-body">
-            <h4 class="card-title">Expected sales</h4>
-            @if (forecast == null)
-            {
-                <p class="mb-0">The forecast starts after 7 days of sales.</p>
-            }
-            else
-            {
-                <div class="forecast"><span>Tomorrow</span><strong>@MoneyHelper.Format(forecast.Tomorrow, "USD")</strong></div>
-                <div class="forecast"><span>Next 7 days</span><strong>@MoneyHelper.Format(forecast.Next7Days, "USD")</strong></div>
-                <div class="forecast"><span>All of @DateTime.Today.ToString("MMMM")</span><strong>@MoneyHelper.Format(forecast.ThisMonth, "USD")</strong></div>
-                <small class="text-muted">A guess from your last 4 weeks. Real sales can be different.</small>
-            }
-        </div></div>
-    </div>
+
+<div class="facts">
+    <div><span>Profit this month</span><strong id="thisMonthProfit">-</strong></div>
+    <div><span>Expected tomorrow</span><strong>@(forecast == null ? "-" : MoneyHelper.Format(forecast.Tomorrow, "USD"))</strong>@if (forecast == null) { <small>Starts after 7 days of sales</small> }</div>
+    @if (forecast != null)
+    {
+        <div><span>Expected in the next 7 days</span><strong>@MoneyHelper.Format(forecast.Next7Days, "USD")</strong></div>
+        <div><span>Expected in all of @DateTime.Today.ToString("MMMM")</span><strong>@MoneyHelper.Format(forecast.ThisMonth, "USD")</strong></div>
+    }
+    <a asp-controller="Inventory" asp-action="Reorder"><span>Need to reorder</span><strong>@reorder.Count</strong></a>
+    <a asp-controller="Customer" asp-action="Index"><span>Customers</span><strong>@ViewBag.CustomerCount</strong></a>
 </div>
+@if (forecast != null) { <p class="guess">Expected sales are a guess from your last 4 weeks. Real sales can be different.</p> }
+
 <partial name="GetChart" />

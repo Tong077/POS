@@ -9,7 +9,7 @@
             <div class="form-row">
                 <div class="form-group col-md-6">
                     <label asp-for="ExchangeRate">Riel for 1 USD</label>
-                    <input type="number" step="1" min="1000" max="20000" class="form-control" name="ExchangeRate" id="ExchangeRate" value="@(Model.ExchangeRate > 0 ? Model.ExchangeRate.ToString("0") : "")" placeholder="4100" required autofocus />
+                    <input type="number" step="1" min="1000" max="20000" class="form-control big-input" name="ExchangeRate" id="ExchangeRate" value="@(Model.ExchangeRate > 0 ? Model.ExchangeRate.ToString("0") : "")" placeholder="4100" required autofocus />
                     <span asp-validation-for="ExchangeRate" class="text-danger"></span>
                 </div>
                 <div class="form-group col-md-6">

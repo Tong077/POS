@@ -12,15 +12,39 @@ namespace POS_System.Controllers
     {
         private readonly IInventoryRepository _inventory;
         private readonly IProductRepository product;
-        public InventoryController(IInventoryRepository inventory, IProductRepository product)
+        private readonly ISettingRepository _setting;
+        private readonly ICurrencyRepository _currency;
+        public InventoryController(IInventoryRepository inventory, IProductRepository product, ISettingRepository setting, ICurrencyRepository currency)
         {
+            _setting = setting;
+            _currency = currency;
             _inventory = inventory;
             this.product = product;
         }
 
-        public async Task<IActionResult> Index()
+        // show = "low" or "empty", from the buttons above the list
+        public async Task<IActionResult> Index(string? show)
         {
-            var stock = await _inventory.GetAll();
+            var all = (await _inventory.GetAll()).ToList();
+            var lowLevel = _setting.Get().LowStockLevel;
+            ViewBag.Show = show;
+            ViewBag.LowLevel = lowLevel;
+            ViewBag.Total = all.Count;
+            ViewBag.LowCount = all.Count(i => i.StockQuantity > 0 && i.StockQuantity <= lowLevel);
+            ViewBag.EmptyCount = all.Count(i => i.StockQuantity <= 0);
+            try
+            {
+                var rate = await _currency.GetKhrPerUsdAsync(DateTime.Now);
+                ViewBag.StockValue = all.Sum(i => MoneyHelper.Convert(i.TotalCost ?? 0, i.Currency, "USD", rate));
+            }
+            catch (InvalidOperationException) { } // no exchange rate yet
+
+            var stock = show switch
+            {
+                "low" => all.Where(i => i.StockQuantity > 0 && i.StockQuantity <= lowLevel),
+                "empty" => all.Where(i => i.StockQuantity <= 0),
+                _ => all
+            };
             return View("Index", this.ToPage(stock, i => i.Product?.ProductName));
         }
 
@@ -112,10 +136,11 @@ namespace POS_System.Controllers
 
         // Every stock change: who, when, why
         [HttpGet]
-        public async Task<IActionResult> History(int? productId)
+        public async Task<IActionResult> History(int? productId, string? type)
         {
+            ViewBag.Type = type;
             ViewBag.ProductId = productId;
-            return View("History", await _inventory.GetMovementsAsync(productId, Request.GetSearch(), Request.GetPage(), Request.GetPageSize()));
+            return View("History", await _inventory.GetMovementsAsync(productId, type, Request.GetSearch(), Request.GetPage(), Request.GetPageSize()));
         }
 
         // Smart reorder

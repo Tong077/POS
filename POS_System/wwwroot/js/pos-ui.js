@@ -161,6 +161,66 @@ function setupFields(root) {
     });
 
     root.querySelectorAll('[data-library]').forEach(button => button.addEventListener('click', () => openLibrary(button)));
+    root.querySelectorAll('form[data-steps]').forEach(setupSteps);
+}
+
+// A long form in small steps. Usage: <form data-steps="new"> with <div data-step="Name of the step"> inside.
+// "new": Save comes at the last step. "edit": Save is always there, so 1 change is fast.
+function setupSteps(form) {
+    const steps = [...form.querySelectorAll('[data-step]')], last = steps.length - 1;
+    const save = [...form.elements].find(b => b.type === 'submit'); // in the drawer it is outside the form
+    const isNew = form.dataset.steps === 'new';
+    let now = 0;
+
+    const head = document.createElement('ol');
+    head.className = 'steps';
+    head.innerHTML = steps.map((s, i) => `<li><button type="button"><b>${i + 1}</b>${escapeHtml(s.dataset.step)}</button></li>`).join('');
+    steps[0].before(head);
+    const marks = [...head.querySelectorAll('button')];
+    const button = (text, look) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn ' + look;
+        b.textContent = text;
+        save.before(b);
+        return b;
+    };
+    const back = button('Back', 'btn-light'), next = button('Next', 'btn-go');
+
+    function show(i, focus) {
+        now = i;
+        steps.forEach((s, n) => s.hidden = n !== i);
+        marks.forEach((m, n) => {
+            m.classList.toggle('done', n <= i);
+            if (n === i) m.setAttribute('aria-current', 'step'); else m.removeAttribute('aria-current');
+        });
+        back.hidden = i === 0;
+        next.hidden = i === last;
+        if (i < last) next.textContent = 'Next: ' + steps[i + 1].dataset.step.toLowerCase();
+        save.hidden = isNew && i !== last;
+        if (focus) steps[i].querySelector('input:not([type="hidden"]):not([type="file"]), select')?.focus();
+    }
+    // Going forward: the fields before must be correct. checkValidity shows the mistake under the field
+    function go(i) {
+        for (let n = now; n < i; n++) {
+            const wrong = [...steps[n].querySelectorAll('input, select, textarea')].find(f => !f.validity.valid);
+            if (wrong) { show(n); wrong.checkValidity(); return; }
+        }
+        show(i, true);
+    }
+    back.addEventListener('click', () => show(now - 1, true));
+    next.addEventListener('click', () => go(now + 1));
+    marks.forEach((m, i) => m.addEventListener('click', () => go(i)));
+    form.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.defaultPrevented || !isNew || now === last || !e.target.matches('input')) return;
+        e.preventDefault();
+        go(now + 1);
+    });
+    form.addEventListener('invalid', function (e) { // Save was pressed, but the mistake is in another step
+        const step = steps.indexOf(e.target.closest('[data-step]'));
+        if (step >= 0 && step < now) show(step);
+    }, true);
+    show(Math.max(0, steps.findIndex(s => s.querySelector('.input-validation-error, .field-validation-error')))); // the server found a mistake
 }
 
 // "Choose from pictures": shows the uploaded pictures under the button
@@ -329,4 +389,44 @@ document.addEventListener('DOMContentLoaded', function () {
                 : '<li><div class="notification-content p-3">All products have enough stock.</div></li>';
         }).catch(() => { });
     }
+});
+
+// Cash drawer and "Correct stock": shows the difference while you type
+document.addEventListener('input', function (e) {
+    const input = e.target, was = input.dataset?.expected ?? input.dataset?.was;
+    if (was === undefined) return;
+    const box = input.closest('.form-group').querySelector('[data-difference]');
+    const difference = Math.round((input.value - was) * 100) / 100, size = Math.abs(difference);
+    const isCash = input.dataset.expected !== undefined;
+    const text = !isCash ? size.toLocaleString('en-US')
+        : input.dataset.currency === 'USD' ? '$' + size.toLocaleString('en-US', { minimumFractionDigits: 2 }) : size.toLocaleString('en-US') + ' ៛';
+    box.classList.toggle('bad', difference !== 0);
+    box.textContent = input.value === '' ? ''
+        : isCash ? (difference === 0 ? 'Correct!' : text + (difference > 0 ? ' too much' : ' missing'))
+        : difference === 0 ? 'Same as now' : text + (difference > 0 ? ' more than now (' : ' less than now (') + +was + ')';
+});
+
+// Exchange rate page: dollars <-> riel
+document.addEventListener('input', function (e) {
+    const box = e.target.closest('.rate-calc');
+    if (!box) return;
+    const usd = document.getElementById('calcUsd'), khr = document.getElementById('calcKhr'), rate = +box.dataset.rate;
+    if (e.target === usd) khr.value = usd.value === '' ? '' : Math.round(usd.value * rate);
+    else usd.value = khr.value === '' ? '' : (khr.value / rate).toFixed(2);
+});
+
+// Settings: the small receipt follows the form
+onPageReady(function () {
+    const receipt = document.getElementById('receiptPreview');
+    if (!receipt) return;
+    const draw = function () {
+        receipt.querySelectorAll('[data-from]').forEach(el => el.textContent = document.getElementById(el.dataset.from).value);
+        const tax = +document.getElementById('TaxPercent').value || 0, row = receipt.querySelector('[data-tax]');
+        row.hidden = !tax;
+        row.children[0].textContent = 'Tax';
+        row.children[1].textContent = '$' + (3 * tax / 100).toFixed(2);
+        receipt.querySelector('[data-total]').textContent = '$' + (3 + 3 * tax / 100).toFixed(2);
+    };
+    document.addEventListener('input', e => { if (e.target.closest('#shop')) draw(); });
+    draw();
 });

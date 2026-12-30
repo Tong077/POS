@@ -173,6 +173,16 @@ namespace POS_System.Service
             };
         }
 
+        // Sales of the last 7 days for the dashboard chart. Days without sales are 0
+        public async Task<List<DaySales>> GetWeekAsync()
+        {
+            var first = DateTime.Today.AddDays(-6);
+            var sales = await GetSalesAsync(first);
+            return Enumerable.Range(0, 7).Select(i => first.AddDays(i))
+                .Select(day => new DaySales { Date = day, Total = Math.Round(sales.Where(s => s.Date.Date == day).Sum(s => s.Usd), 2) })
+                .ToList();
+        }
+
         // Two products in the same sale, 2 times or more in 90 days
         public async Task<List<ProductPair>> GetPairsAsync()
         {

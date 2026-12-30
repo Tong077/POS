@@ -5,7 +5,6 @@
         <h4 class="card-title">Delete @Model.RoleName?</h4>
         <p>A role that people still use cannot be deleted.</p>
         <form asp-action="Destroy" asp-controller="Roles" method="post">
-            <input type="hidden" asp-for="Id" />
             <input type="hidden" asp-for="RoleId" />
             <input type="hidden" asp-for="RoleName" />
             <partial name="_FormButtons" model='("Delete role", true)' />

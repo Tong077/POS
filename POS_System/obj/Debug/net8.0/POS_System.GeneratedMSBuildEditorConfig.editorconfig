@@ -15,6 +15,9 @@ build_property.EnforceExtendedAnalyzerRules =
 build_property.EnforceExtendedAnalyzerRules = 
 build_property._SupportedPlatformList = Linux,macOS,Windows
 build_property._SupportedPlatformList = Linux,macOS,Windows
+build_property.TargetFrameworkIdentifier = .NETCoreApp
+build_property.TargetFrameworkVersion = v8.0
+build_property.EntryPointFilePath = 
 build_property.RootNamespace = POS_System
 build_property.RootNamespace = POS_System
 build_property.ProjectDir = D:\Asp_net\POS_System\POS_System\
@@ -27,6 +30,14 @@ build_property.MSBuildProjectDirectory = D:\Asp_net\POS_System\POS_System
 build_property._RazorSourceGeneratorDebug = 
 build_property.EffectiveAnalysisLevelStyle = 8.0
 build_property.EnableCodeStyleSeverity = 
+
+[C:/Users/SR GEARS/AppData/Roaming/SonarLint for Visual Studio/.global/csharp/SonarLint.xml]
+build_metadata.AdditionalFiles.TargetPath = 
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Account/AccessDenied.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWNjb3VudFxBY2Nlc3NEZW5pZWQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Account/Delete.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWNjb3VudFxEZWxldGUuY3NodG1s
@@ -52,14 +63,6 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWNjb3VudFxSZWdpc3Rlci5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[D:/Asp_net/POS_System/POS_System/Views/ApplyPermission/Create.cshtml]
-build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQXBwbHlQZXJtaXNzaW9uXENyZWF0ZS5jc2h0bWw=
-build_metadata.AdditionalFiles.CssScope = 
-
-[D:/Asp_net/POS_System/POS_System/Views/ApplyPermission/Delete.cshtml]
-build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQXBwbHlQZXJtaXNzaW9uXERlbGV0ZS5jc2h0bWw=
-build_metadata.AdditionalFiles.CssScope = 
-
 [D:/Asp_net/POS_System/POS_System/Views/ApplyPermission/Edit.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQXBwbHlQZXJtaXNzaW9uXEVkaXQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
@@ -82,6 +85,10 @@ build_metadata.AdditionalFiles.CssScope =
 
 [D:/Asp_net/POS_System/POS_System/Views/Category/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ2F0ZWdvcnlcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Category/_Form.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ2F0ZWdvcnlcX0Zvcm0uY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Currency/Create.cshtml]
@@ -112,12 +119,20 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ3VzdG9tZXJcSW5kZXguY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/Asp_net/POS_System/POS_System/Views/Customer/_Form.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ3VzdG9tZXJcX0Zvcm0uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/Asp_net/POS_System/POS_System/Views/Home/GetChart.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxHZXRDaGFydC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Home/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Image/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSW1hZ2VcSW5kZXguY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Inventory/Create.cshtml]
@@ -132,8 +147,16 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSW52ZW50b3J5XEVkaXQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/Asp_net/POS_System/POS_System/Views/Inventory/History.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSW52ZW50b3J5XEhpc3RvcnkuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/Asp_net/POS_System/POS_System/Views/Inventory/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSW52ZW50b3J5XEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Inventory/Reorder.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSW52ZW50b3J5XFJlb3JkZXIuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Permission/Create.cshtml]
@@ -152,12 +175,12 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUGVybWlzc2lvblxJbmRleC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[D:/Asp_net/POS_System/POS_System/Views/Pos/AddCustomerModal.cshtml]
-build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUG9zXEFkZEN1c3RvbWVyTW9kYWwuY3NodG1s
+[D:/Asp_net/POS_System/POS_System/Views/Permission/_Form.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUGVybWlzc2lvblxfRm9ybS5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[D:/Asp_net/POS_System/POS_System/Views/Pos/Create.cshtml]
-build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUG9zXENyZWF0ZS5jc2h0bWw=
+[D:/Asp_net/POS_System/POS_System/Views/Pos/AddCustomerModal.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUG9zXEFkZEN1c3RvbWVyTW9kYWwuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Pos/Index.cshtml]
@@ -170,6 +193,10 @@ build_metadata.AdditionalFiles.CssScope =
 
 [D:/Asp_net/POS_System/POS_System/Views/Pos/postscript.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUG9zXHBvc3RzY3JpcHQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Pos/Receipt.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUG9zXFJlY2VpcHQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Product/Create.cshtml]
@@ -188,6 +215,10 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUHJvZHVjdFxJbmRleC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/Asp_net/POS_System/POS_System/Views/Product/_Form.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUHJvZHVjdFxfRm9ybS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/Asp_net/POS_System/POS_System/Views/Roles/Create.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUm9sZXNcQ3JlYXRlLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
@@ -204,6 +235,18 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUm9sZXNcSW5kZXguY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/Asp_net/POS_System/POS_System/Views/Roles/_Form.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUm9sZXNcX0Zvcm0uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Setting/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2V0dGluZ1xJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/Error.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXEVycm9yLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/Asp_net/POS_System/POS_System/Views/Shared/load.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXGxvYWQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
@@ -212,8 +255,32 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXFN0eWxlLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_Avatar.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9BdmF0YXIuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_BottomNav.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9Cb3R0b21OYXYuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/Asp_net/POS_System/POS_System/Views/Shared/_csslink.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9jc3NsaW5rLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_EmptyTable.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9FbXB0eVRhYmxlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_Export.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9FeHBvcnQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_Footer.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9Gb290ZXIuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_FormButtons.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9Gb3JtQnV0dG9ucy5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Shared/_Layout.cshtml]
@@ -224,16 +291,44 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9Mb2dpbi5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_MoreMenu.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9Nb3JlTWVudS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/Asp_net/POS_System/POS_System/Views/Shared/_Nave.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9OYXZlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_Pager.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9QYWdlci5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Shared/_script.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9zY3JpcHQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
-[D:/Asp_net/POS_System/POS_System/Views/Shared/_Sidebar.cshtml]
-build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9TaWRlYmFyLmNzaHRtbA==
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_Search.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9TZWFyY2guY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_TableSearch.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9UYWJsZVNlYXJjaC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_Tabs.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9UYWJzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_Toast.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9Ub2FzdC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shared/_UserImage.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9Vc2VySW1hZ2UuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Shift/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hpZnRcSW5kZXguY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/Supllier/Create.cshtml]
@@ -250,6 +345,10 @@ build_metadata.AdditionalFiles.CssScope =
 
 [D:/Asp_net/POS_System/POS_System/Views/Supllier/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU3VwbGxpZXJcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/Asp_net/POS_System/POS_System/Views/Supllier/_Form.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU3VwbGxpZXJcX0Zvcm0uY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/Asp_net/POS_System/POS_System/Views/_ViewImports.cshtml]

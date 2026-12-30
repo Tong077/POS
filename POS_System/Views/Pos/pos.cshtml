@@ -4,22 +4,26 @@
     var rate = (decimal)ViewBag.ExchangeRate;
     var settings = (POS_System.Models.PosSettings)ViewBag.Settings;
 }
+<div class="sell-head">
+    <h3>What is the customer buying?</h3>
+    @if ((bool)ViewBag.HasShift)
+    {
+        <a asp-controller="Shift" asp-action="Index" class="btn btn-light"><i class="icon-wallet mr-2"></i>Close my shift</a>
+    }
+</div>
 @if (!(bool)ViewBag.HasShift)
 {
-    <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap">
-        <span><i class="fa-solid fa-clock mr-2"></i>No open shift. Open one so the cash drawer can be checked at the end of the day.</span>
-        <a asp-controller="Shift" asp-action="Index" class="btn btn-sm btn-light">Open shift</a>
+    <div class="notice">
+        <i class="icon-clock"></i>
+        <span>No open shift. Open one so the cash drawer can be checked at the end of the day.</span>
+        <a asp-controller="Shift" asp-action="Index" class="btn btn-dark">Open shift</a>
     </div>
 }
-else
-{
-    <p class="text-right mb-2"><a asp-controller="Shift" asp-action="Index">Close my shift</a></p>
-}
-<div class="row">
-    <div class="col-lg-7 col-xl-8">
+<div class="sell">
+    <div class="sell-products">
         <div class="pos-search">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="search" id="searchInput" class="form-control" placeholder="Scan barcode or type product name (F2)" autocomplete="off" autofocus>
+            <i class="fa-solid fa-barcode"></i>
+            <input type="search" id="searchInput" class="form-control" placeholder="Scan or type a name (F2)" aria-label="Scan a barcode or type a product name" autocomplete="off" autofocus>
         </div>
         <div class="category-chips" id="categoryChips">
             <button type="button" class="chip active" data-category="">All</button>
@@ -31,15 +35,16 @@ else
         <div class="product-grid" id="productGrid"></div>
     </div>
 
-    <div class="col-lg-5 col-xl-4">
-        <div class="card cart" id="cart">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h4 class="mb-0">Cart <span class="tag" id="cartCount">0</span></h4>
-                    <button type="button" class="btn btn-sm btn-light" id="clearCart">Clear</button>
+    <div class="card cart" id="cart">
+        <div class="card-body">
+            @* Step 1: the products *@
+            <div id="cartStep">
+                <div class="cart-head">
+                    <h4>Cart <span class="tag" id="cartCount">0</span></h4>
+                    <button type="button" class="btn btn-soft" id="clearCart">Start again</button>
                 </div>
 
-                <div class="d-flex mb-2" style="gap: 8px;">
+                <div class="cart-customer">
                     <select id="customerSelect" class="form-control" aria-label="Customer">
                         <option value="">Walk-in customer</option>
                         @foreach (POS_System.Models.Customer c in ViewBag.Customers)
@@ -47,7 +52,7 @@ else
                             <option value="@c.CustomerId" data-points="@c.Points">@c.CustomerName@(string.IsNullOrEmpty(c.Phone) ? "" : " - " + c.Phone)</option>
                         }
                     </select>
-                    <button type="button" class="btn btn-light" data-toggle="modal" data-target="#addCustomerModal" aria-label="Add new customer"><i class="fa-solid fa-user-plus"></i></button>
+                    <button type="button" class="btn btn-soft" data-toggle="modal" data-target="#addCustomerModal" aria-label="Add new customer"><i class="fa-solid fa-user-plus"></i></button>
                 </div>
 
                 <div class="cart-items" id="order-list"></div>
@@ -60,38 +65,52 @@ else
                 </div>
                 <div class="sum-row" id="pointsRow" style="display: none;">
                     <span id="pointsText"></span>
-                    <button type="button" class="btn btn-sm btn-light" id="usePoints" aria-pressed="false">Use points</button>
+                    <button type="button" class="btn btn-sm btn-soft" id="usePoints" aria-pressed="false">Use points</button>
                 </div>
                 <div class="sum-row" id="taxRow"><span>Tax (@(settings.TaxPercent.ToString("0.##"))%)</span><span id="taxAmount"></span></div>
-                <div class="sum-row total"><span>Total</span><span id="total-amount"></span></div>
-                <div class="text-right text-muted"><span id="otherTotal"></span> <small>($1 = @rate.ToString("N0") ៛)</small></div>
+                <div class="big-total">
+                    <span>Total</span>
+                    <strong id="total-amount"></strong>
+                    <span id="otherTotal"></span>
+                </div>
+                <button type="button" class="btn btn-go btn-pay" id="openPay">Take payment (F9)</button>
+            </div>
 
-                <div class="segmented mt-3" id="currencyButtons" role="group" aria-label="Currency">
+            @* Step 2: the payment *@
+            <div id="payStep" hidden>
+                <button type="button" class="btn btn-soft" id="backToCart"><i class="fa-solid fa-chevron-left mr-2"></i>Back to cart</button>
+                <div class="big-total">
+                    <span>To pay</span>
+                    <strong id="payTotal"></strong>
+                    <span><span id="payOther"></span> ($1 = @rate.ToString("N0") ៛)</span>
+                </div>
+                <div class="segmented" id="currencyButtons" role="group" aria-label="Currency">
                     <button type="button" data-value="USD" class="active">$ USD</button>
                     <button type="button" data-value="KHR">៛ KHR</button>
                 </div>
-                <div class="segmented mt-2" id="paymentButtons" role="group" aria-label="Payment method">
-                    <button type="button" data-value="Cash" class="active"><i class="fa-solid fa-money-bill"></i> Cash</button>
-                    <button type="button" data-value="KHQR"><i class="fa-solid fa-qrcode"></i> KHQR</button>
-                    <button type="button" data-value="Card"><i class="fa-regular fa-credit-card"></i> Card</button>
+                <div class="segmented" id="paymentButtons" role="group" aria-label="Payment method">
+                    <button type="button" data-value="Cash" class="active">Cash</button>
+                    <button type="button" data-value="KHQR">KHQR</button>
+                    <button type="button" data-value="Card">Card</button>
                 </div>
 
                 <div id="cashBox">
-                    <div class="d-flex mt-3" style="gap: 8px;">
-                        <div class="flex-fill"><label for="paidUSD">Cash in $</label><input type="number" id="paidUSD" class="form-control" min="0" step="0.01" placeholder="0.00"></div>
-                        <div class="flex-fill"><label for="paidKHR">Cash in ៛</label><input type="number" id="paidKHR" class="form-control" min="0" step="100" placeholder="0"></div>
-                    </div>
-                    <div class="sum-row">
-                        <button type="button" class="btn btn-sm btn-light" id="exactCash">Exact cash</button>
-                        <strong id="changeText"></strong>
+                    <h5>How much did they give?</h5>
+                    <div class="cash-notes segmented" id="cashNotes" role="group" aria-label="Cash from the customer"></div>
+                    <div class="cash-typed">
+                        <div><label for="paidUSD">Or type $</label><input type="number" id="paidUSD" class="form-control" min="0" step="0.01" placeholder="0.00"></div>
+                        <div><label for="paidKHR">Or type ៛</label><input type="number" id="paidKHR" class="form-control" min="0" step="100" placeholder="0"></div>
                     </div>
                 </div>
 
                 @if (!settings.KhqrOn && User.IsInRole("Admin"))
                 {
-                    <small class="text-muted mt-2" id="khqrHint" style="display: none;">Want to show the KHQR code here? Add your Bakong account in <a asp-controller="Setting" asp-action="Index">Shop Settings</a>.</small>
+                    <small class="text-muted" id="khqrHint" style="display: none;">Want to show the KHQR code here? Add your Bakong account in <a asp-controller="Setting" asp-action="Index">Shop Settings</a>.</small>
                 }
-                <button type="button" class="btn btn-primary btn-pay" id="payButton">Complete sale (F9)</button>
+                <div class="pay-foot">
+                    <div id="changeText" role="status"></div>
+                    <button type="button" class="btn btn-primary btn-pay" id="payButton">Money received</button>
+                </div>
             </div>
         </div>
     </div>

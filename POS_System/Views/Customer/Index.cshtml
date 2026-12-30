@@ -5,47 +5,49 @@
     var create = await Me.CanAsync("Create");
     var edit = await Me.CanAsync("Update");
     var delete = await Me.CanAsync("Delete");
+    var points = Setting.Get().PointsOn;
+    var visits = (Dictionary<int, (int Count, DateTime Last)>)ViewBag.Visits;
 }
-<div class="card">
-    <div class="card-body">
-        <div class="table-head">
-            <h4 class="card-title">Customers</h4>
-            <div class="table-buttons">
-                <partial name="_Export" model='"customers"' />
-                @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add customer</a> }
-            </div>
-        </div>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
-            {
-                <partial name="_EmptyTable" model='("fa-users", "No customers yet.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Customer</th><th>Phone</th><th>Email</th><th>Address</th>@if (Setting.Get().PointsOn) { <th class="num">Points</th> }<th></th></tr></thead>
-                        <tbody>
-                            @foreach (var item in Model)
-                            {
-                                <tr>
-                                    <td><strong>@item.CustomerName</strong></td>
-                                    <td>@item.Phone</td>
-                                    <td>@item.Email</td>
-                                    <td>@item.Address</td>
-                                    @if (Setting.Get().PointsOn) { <td class="num"><span class="tag good">@item.Points.ToString("N0")</span></td> }
-                                    <td class="row-actions">
-                                        @if (edit) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-CustomerId="@item.CustomerId" aria-label="Edit @item.CustomerName" title="Edit"><i class="fa-solid fa-pen"></i></a> }
-                                        @if (delete) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-CustomerId="@item.CustomerId" aria-label="Delete @item.CustomerName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
-            }
-        </div>
+<div class="table-head">
+    <h4 class="page-title">Customers</h4>
+    <div class="table-buttons">
+        <partial name="_Export" model='"customers"' />
+        @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add customer</a> }
     </div>
+</div>
+<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-users", "No customers yet. Add one, or add them on the Sell screen.")' /></div>
+    }
+    else
+    {
+        <div class="item-cards">
+            @foreach (var item in Model)
+            {
+                var came = visits.TryGetValue(item.CustomerId, out var visit);
+                <article class="item-card">
+                    <div class="item-top">
+                        <span class="thumb round tint-@(item.CustomerId % 4)">@(string.IsNullOrEmpty(item.CustomerName) ? "?" : item.CustomerName[..1].ToUpper())</span>
+                        <div>
+                            <h5>@item.CustomerName</h5>
+                            @if (!string.IsNullOrEmpty(item.Phone)) { <a class="item-phone" href="tel:@item.Phone">@item.Phone</a> }
+                        </div>
+                    </div>
+                    <p class="item-info">@string.Join(" · ", new[] { item.Email, item.Address }.Where(x => !string.IsNullOrEmpty(x)))</p>
+                    <div class="item-stock">
+                        <span>@(came ? $"Bought {visit.Count} time{(visit.Count == 1 ? "" : "s")}" : "No sales yet")</span>
+                        <span>@(points ? $"{item.Points:N0} points" : came ? "Last: " + visit.Last.ToString("dd MMM") : "")</span>
+                    </div>
+                    <div class="item-buttons">
+                        @if (edit) { <a class="btn btn-soft" asp-action="Edit" asp-route-CustomerId="@item.CustomerId" aria-label="Edit @item.CustomerName">Edit</a> }
+                        @if (came) { <a class="btn btn-soft green" href="@Url.Action("Index", "Pos", new { q = item.CustomerName })" aria-label="Sales of @item.CustomerName">Sales</a> }
+                        @if (delete) { <a class="btn btn-soft icon" asp-action="Delete" asp-route-CustomerId="@item.CustomerId" aria-label="Delete @item.CustomerName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
+                    </div>
+                </article>
+            }
+        </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

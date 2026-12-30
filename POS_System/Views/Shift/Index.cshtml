@@ -1,75 +1,88 @@
 @model X.PagedList.IPagedList<POS_System.Models.CashShift>
 @{
-    ViewData["Title"] = "Cashier Shift";
+    ViewData["Title"] = "Cash drawer";
     var open = (POS_System.Models.CashShift?)ViewBag.OpenShift;
     string Diff(decimal? counted, decimal expected, string currency)
     {
         var d = (counted ?? 0) - expected;
-        return d == 0 ? "OK" : (d > 0 ? "+" : "-") + MoneyHelper.Format(Math.Abs(d), currency);
+        return d == 0 ? "Correct" : MoneyHelper.Format(Math.Abs(d), currency) + (d > 0 ? " too much" : " missing");
     }
 }
-<div class="card">
-    <div class="card-body">
-        @if (open == null)
-        {
-            <h4 class="card-title">Open shift</h4>
-            <p>Count the cash in the drawer before you start.</p>
-            <form asp-action="Open" method="post">
-                <div class="form-row">
-                    <div class="form-group col-md-4"><label for="openingUSD">Cash in $</label><input type="number" id="openingUSD" name="openingUSD" class="form-control" min="0" step="0.01" value="0" required /></div>
-                    <div class="form-group col-md-4"><label for="openingKHR">Cash in ៛</label><input type="number" id="openingKHR" name="openingKHR" class="form-control" min="0" step="1" value="0" required /></div>
-                    <div class="form-group col-md-4 d-flex align-items-end"><button type="submit" class="btn btn-primary btn-block">Open shift</button></div>
-                </div>
-            </form>
-        }
-        else
-        {
-            <h4 class="card-title">Shift open since @open.OpenedAt.ToString("dd MMM, HH:mm")</h4>
-            <p>The drawer should have <strong>@MoneyHelper.Format(open.ExpectedUSD, "USD")</strong> and <strong>@MoneyHelper.Format(open.ExpectedKHR, "KHR")</strong>.</p>
-            <form asp-action="Close" method="post">
-                <div class="form-row">
-                    <div class="form-group col-md-3"><label for="countedUSD">You counted $</label><input type="number" id="countedUSD" name="countedUSD" class="form-control" min="0" step="0.01" required /></div>
-                    <div class="form-group col-md-3"><label for="countedKHR">You counted ៛</label><input type="number" id="countedKHR" name="countedKHR" class="form-control" min="0" step="1" required /></div>
-                    <div class="form-group col-md-3"><label for="note">Note</label><input type="text" id="note" name="note" class="form-control" maxlength="300" /></div>
-                    <div class="form-group col-md-3 d-flex align-items-end"><button type="submit" class="btn btn-primary btn-block">Close shift</button></div>
-                </div>
-            </form>
-        }
+<div class="table-head">
+    <div>
+        <h4 class="page-title">@(open == null ? "Open your shift" : "Close your shift")</h4>
+        <p class="page-help">@(open == null ? "Count the cash in the drawer before you start to sell." : $"Open since {open.OpenedAt:dd MMM, HH:mm}. Count the cash in the drawer when you finish.")</p>
     </div>
 </div>
-<div class="card">
-    <div class="card-body">
-        <h4 class="card-title">Closed shifts</h4>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
-            {
-                <partial name="_EmptyTable" model='("fa-clock", "No closed shifts yet.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Cashier</th><th>Opened</th><th>Closed</th><th class="num">Counted $</th><th class="num">Difference $</th><th class="num">Counted ៛</th><th class="num">Difference ៛</th><th>Note</th></tr></thead>
-                        <tbody>
-                            @foreach (var s in Model)
-                            {
-                                <tr>
-                                    <td>@s.CashierName</td>
-                                    <td>@s.OpenedAt.ToString("dd MMM HH:mm")</td>
-                                    <td>@s.ClosedAt?.ToString("dd MMM HH:mm")</td>
-                                    <td class="num">@MoneyHelper.Format(s.CountedUSD, "USD")</td>
-                                    <td class="num"><span class="tag @(s.CountedUSD == s.ExpectedUSD ? "good" : "bad")">@Diff(s.CountedUSD, s.ExpectedUSD, "USD")</span></td>
-                                    <td class="num">@MoneyHelper.Format(s.CountedKHR, "KHR")</td>
-                                    <td class="num"><span class="tag @(s.CountedKHR == s.ExpectedKHR ? "good" : "bad")">@Diff(s.CountedKHR, s.ExpectedKHR, "KHR")</span></td>
-                                    <td>@s.Note</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+@if (open == null)
+{
+    <div class="card"><div class="card-body">
+        <form asp-action="Open" method="post">
+            <div class="money-pair">
+                <div class="form-group">
+                    <label for="openingUSD">Dollars in the drawer ($)</label>
+                    <input type="number" id="openingUSD" name="openingUSD" class="form-control big-input" min="0" step="0.01" value="0" required />
+                    
                 </div>
-                <partial name="_Pager" model="Model" />
+                <div class="form-group">
+                    <label for="openingKHR">Riel in the drawer (៛)</label>
+                    <input type="number" id="openingKHR" name="openingKHR" class="form-control big-input" min="0" step="1" value="0" required />
+                    
+                </div>
+            </div>
+            <button type="submit" class="btn btn-go btn-pay">Open shift and start to sell</button>
+        </form>
+    </div></div>
+}
+else
+{
+    <div class="facts">
+        <div><span>At the start</span><strong>@MoneyHelper.Format(open.OpeningUSD, "USD")</strong><small>@MoneyHelper.Format(open.OpeningKHR, "KHR")</small></div>
+        <div><span>Should be in the drawer now</span><strong>@MoneyHelper.Format(open.ExpectedUSD, "USD")</strong><small>@MoneyHelper.Format(open.ExpectedKHR, "KHR")</small></div>
+    </div>
+    <div class="card"><div class="card-body">
+        <form asp-action="Close" method="post">
+            <div class="money-pair">
+                <div class="form-group">
+                    <label for="countedUSD">You counted, in dollars ($)</label>
+                    <input type="number" id="countedUSD" name="countedUSD" class="form-control big-input" min="0" step="0.01" placeholder="0" data-expected="@open.ExpectedUSD.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-currency="USD" required />
+                    <div class="earn" data-difference role="status"></div>
+                </div>
+                <div class="form-group">
+                    <label for="countedKHR">You counted, in riel (៛)</label>
+                    <input type="number" id="countedKHR" name="countedKHR" class="form-control big-input" min="0" step="1" placeholder="0" data-expected="@open.ExpectedKHR.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-currency="KHR" required />
+                    <div class="earn" data-difference role="status"></div>
+                </div>
+            </div>
+            <div class="form-group"><label for="note">Note (if the money is not correct, write why)</label><input type="text" id="note" name="note" class="form-control" maxlength="300" /></div>
+            <button type="submit" class="btn btn-primary btn-pay">Close shift</button>
+        </form>
+    </div></div>
+}
+<h4 class="section-title">Closed shifts</h4>
+<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-clock", "No closed shifts yet.")' /></div>
+    }
+    else
+    {
+        <div class="row-list">
+            @foreach (var s in Model)
+            {
+                var correct = s.CountedUSD == s.ExpectedUSD && s.CountedKHR == s.ExpectedKHR;
+                <article class="row-card">
+                    <span class="row-icon @(correct ? "ok" : "problem")"><i class="fa-solid @(correct ? "fa-check" : "fa-exclamation")"></i></span>
+                    <div class="row-main">
+                        <strong>@s.CashierName</strong>
+                        <small>@s.OpenedAt.ToString("dd MMM HH:mm") to @s.ClosedAt?.ToString("dd MMM HH:mm")@(string.IsNullOrEmpty(s.Note) ? "" : " · " + s.Note)</small>
+                    </div>
+                    <div class="row-side"><strong>@MoneyHelper.Format(s.CountedUSD, "USD")</strong><span class="tag @(s.CountedUSD == s.ExpectedUSD ? "good" : "bad")">@Diff(s.CountedUSD, s.ExpectedUSD, "USD")</span></div>
+                    <div class="row-side"><strong>@MoneyHelper.Format(s.CountedKHR, "KHR")</strong><span class="tag @(s.CountedKHR == s.ExpectedKHR ? "good" : "bad")">@Diff(s.CountedKHR, s.ExpectedKHR, "KHR")</span></div>
+                </article>
             }
         </div>
-    </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

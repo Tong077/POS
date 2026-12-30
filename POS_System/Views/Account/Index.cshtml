@@ -1,42 +1,38 @@
 @model X.PagedList.IPagedList<POS_System.Models.DTO.UserViewModel>
-@{
-    ViewData["Title"] = "Users";
-}
-<div class="card">
-    <div class="card-body">
-        <div class="table-head">
-            <h4 class="card-title">Users</h4>
-            <a asp-action="Register" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add user</a>
-        </div>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
+@{ ViewData["Title"] = "Users"; }
+<partial name="_Tabs" model='"people"' />
+<div class="table-head">
+    <h4 class="page-title">Users</h4>
+    <a asp-action="Register" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add user</a>
+</div>
+<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-user", "No users yet.")' /></div>
+    }
+    else
+    {
+        <div class="item-cards">
+            @foreach (var item in Model)
             {
-                <partial name="_EmptyTable" model='("fa-user", "No users yet.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>User</th><th>Email</th><th>Role</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var item in Model)
-                            {
-                                <tr>
-                                    <td class="text-nowrap"><partial name="_Avatar" model="((string?)item.ImagePath, item.DisplayUsername, string.Empty)" /> <strong class="ml-2">@item.DisplayUsername</strong></td>
-                                    <td>@item.Email</td>
-                                    <td>@foreach (var role in item.Roles) { <span class="tag">@role</span> }</td>
-                                    <td class="row-actions">
-                                        <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-id="@item.Id" aria-label="Edit @item.DisplayUsername" title="Edit"><i class="fa-solid fa-pen"></i></a>
-                                        <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-id="@item.Id" aria-label="Delete @item.DisplayUsername" title="Delete"><i class="fa-solid fa-trash"></i></a>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
+                <article class="item-card">
+                    <div class="item-top">
+                        <partial name="_Avatar" model='((string?)item.ImagePath, item.DisplayUsername, "medium")' />
+                        <div>
+                            <h5>@item.DisplayUsername</h5>
+                            @foreach (var role in item.Roles) { <span class="tag @(role == "Admin" ? "good" : "")">@role</span> }
+                        </div>
+                    </div>
+                    <p class="item-info">@item.Email</p>
+                    <div class="item-buttons">
+                        <a class="btn btn-soft" asp-action="Edit" asp-route-id="@item.Id" aria-label="Edit @item.DisplayUsername">Edit</a>
+                        @if (!item.Roles.Contains("Admin")) { <a class="btn btn-soft green" asp-controller="ApplyPermission" asp-action="Edit" asp-route-id="@item.Id" aria-label="Permissions of @item.DisplayUsername">Permissions</a> }
+                        <a class="btn btn-soft icon" asp-action="Delete" asp-route-id="@item.Id" aria-label="Delete @item.DisplayUsername" title="Delete"><i class="fa-solid fa-trash"></i></a>
+                    </div>
+                </article>
             }
         </div>
-    </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

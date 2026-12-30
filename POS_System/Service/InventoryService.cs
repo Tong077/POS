@@ -185,12 +185,13 @@ namespace POS_System.Service
             }
         }
 
-        public async Task<IPagedList<StockMovement>> GetMovementsAsync(int? productId, string search, int page, int pageSize)
+        public async Task<IPagedList<StockMovement>> GetMovementsAsync(int? productId, string? type, string search, int page, int pageSize)
         {
             return await entityConntext.StockMovements
                 .AsNoTracking()
                 .Include(m => m.Product)
                 .Where(m => productId == null || m.ProductId == productId)
+                .Where(m => string.IsNullOrEmpty(type) || m.Type == type)
                 .Where(m => search == "" || m.Product!.ProductName!.Contains(search) || m.Type.Contains(search) || m.Note!.Contains(search))
                 .OrderByDescending(m => m.StockMovementId)
                 .ToPageAsync(page, pageSize);

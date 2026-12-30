@@ -3,45 +3,52 @@
     ViewData["Title"] = "Exchange Rate";
     var create = await Me.CanAsync("Create");
     var edit = await Me.CanAsync("Update");
-    var currentId = (int?)ViewBag.CurrentId;
+    var current = (POS_System.Models.Currency?)ViewBag.Current;
+    static decimal Riel(POS_System.Models.Currency c) => c.ExchangeRate >= 1 ? c.ExchangeRate.Value : c.ExchangeRate > 0 ? 1 / c.ExchangeRate.Value : 0;
 }
-<div class="card">
-    <div class="card-body">
-        <div class="table-head">
-            <h4 class="card-title">Exchange Rate</h4>
-            @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New rate</a> }
+<div class="table-head">
+    <h4 class="page-title">Exchange rate</h4>
+    @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New rate</a> }
+</div>
+@if (current != null)
+{
+    <div class="rate-now">
+        <div>
+            <span>Using now</span>
+            <strong>$1 = @Riel(current).ToString("N0") ៛</strong>
+            <small>Since @current.EffectiveDate.ToString("dd MMM yyyy")</small>
         </div>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
-            {
-                <partial name="_EmptyTable" model='("fa-money-bill-transfer", "No exchange rate yet. Add one before you start selling.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Rate</th><th>Starts from</th><th>Status</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var currency in Model)
-                            {
-                                var riel = currency.ExchangeRate >= 1 ? currency.ExchangeRate : currency.ExchangeRate > 0 ? 1 / currency.ExchangeRate : 0;
-                                <tr>
-                                    <td class="text-nowrap"><strong>$1 = @(riel?.ToString("N0")) ៛</strong></td>
-                                    <td>@currency.EffectiveDate.ToString("dd MMM yyyy HH:mm")</td>
-                                    <td>
-                                        @if (currency.CurrencyId == currentId) { <span class="tag good">Using now</span> }
-                                        else if (currency.EffectiveDate > DateTime.Now) { <span class="tag warn">Starts later</span> }
-                                        else { <span class="tag">Old</span> }
-                                    </td>
-                                    <td>@if (edit) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-CurrencyId="@currency.CurrencyId">Edit</a> }</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
-            }
+        <div class="rate-calc" data-rate="@Riel(current).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)">
+            <div><label for="calcUsd">Dollars ($)</label><input type="number" id="calcUsd" class="form-control" min="0" step="0.01" value="1" /></div>
+            <i class="fa-solid fa-right-left"></i>
+            <div><label for="calcKhr">Riel (៛)</label><input type="number" id="calcKhr" class="form-control" min="0" step="1" value="@Riel(current).ToString("0")" /></div>
         </div>
     </div>
+}
+<h4 class="section-title">All rates</h4>
+<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-money-bill-transfer", "No exchange rate yet. Add one before you start selling.")' /></div>
+    }
+    else
+    {
+        <div class="row-list">
+            @foreach (var currency in Model)
+            {
+                <article class="row-card">
+                    <div class="row-main">
+                        <strong class="amount">$1 = @Riel(currency).ToString("N0") ៛</strong>
+                        <small>Starts from @currency.EffectiveDate.ToString("dd MMM yyyy HH:mm")</small>
+                    </div>
+                    @if (currency.CurrencyId == current?.CurrencyId) { <span class="tag good">Using now</span> }
+                    else if (currency.EffectiveDate > DateTime.Now) { <span class="tag warn">Starts later</span> }
+                    else { <span class="tag">Old</span> }
+                    @if (edit) { <div class="row-buttons"><a class="btn btn-soft" asp-action="Edit" asp-route-CurrencyId="@currency.CurrencyId" aria-label="Edit the rate of @currency.EffectiveDate.ToString("dd MMM yyyy")">Edit</a></div> }
+                </article>
+            }
+        </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

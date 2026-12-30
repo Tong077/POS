@@ -9,6 +9,7 @@
     <div class="form-group col-md-6">
         <label asp-for="Phone">Phone</label>
         <input type="tel" class="form-control" asp-for="Phone" maxlength="40" placeholder="012 345 678" autocomplete="off" />
+        <span asp-validation-for="Phone" class="text-danger"></span>
     </div>
     <div class="form-group col-md-6">
         <label asp-for="Email">Email</label>

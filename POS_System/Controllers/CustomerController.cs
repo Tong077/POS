@@ -21,6 +21,12 @@ namespace POS_System.Controllers
         public async Task<IActionResult> Index()
         {
             var customers = await _customer.GetAll();
+            // How often each customer came, and the last time
+            ViewBag.Visits = (await _context.sales
+                .Where(s => s.CustomerID != null && s.Status == SaleStatus.Completed)
+                .GroupBy(s => s.CustomerID!.Value)
+                .Select(g => new { Id = g.Key, Count = g.Count(), Last = g.Max(s => s.SaleDate) })
+                .ToListAsync()).ToDictionary(x => x.Id, x => (x.Count, x.Last));
             return View("Index", this.ToPage(customers.OrderBy(c => c.CustomerId), c => $"{c.CustomerName} {c.Phone} {c.Email} {c.Address}"));
         }
         [HttpGet]

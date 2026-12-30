@@ -1,0 +1,43 @@
+@* The "More" window: every page of the system as a big button. Opened by [data-open-menu] (wwwroot/js/pos-layout.js) *@
+@{
+    var canCreate = await Me.CanAsync("Create");
+}
+@if (await Me.CanAsync("View"))
+{
+    <dialog id="moreMenu" class="more-menu" aria-label="All pages">
+        <div class="more-head"><h4>All pages</h4><button type="button" class="btn btn-light" data-close-menu>Close</button></div>
+        <h5>Selling</h5>
+        <div class="more-grid">
+            <a asp-controller="Home" asp-action="Index" class="tint-3"><i class="icon-home"></i>Home</a>
+            @if (canCreate)
+            {
+                <a asp-controller="Pos" asp-action="pos" class="tint-3"><i class="icon-basket-loaded"></i>Sell</a>
+            }
+            <a asp-controller="Pos" asp-action="Index" class="tint-3"><i class="icon-docs"></i>Sales</a>
+            @if (canCreate) { <a asp-controller="Shift" asp-action="Index" class="tint-3"><i class="icon-wallet"></i>Cash drawer</a> }
+            <a asp-controller="Customer" asp-action="Index" class="tint-3"><i class="icon-people"></i>Customers</a>
+        </div>
+        <h5>Products and stock</h5>
+        <div class="more-grid">
+            <a asp-controller="Product" asp-action="Index" class="tint-0"><i class="icon-tag"></i>Products</a>
+            <a asp-controller="Category" asp-action="Index" class="tint-0"><i class="icon-list"></i>Categories</a>
+            <a asp-controller="Supllier" asp-action="Index" class="tint-0"><i class="icon-briefcase"></i>Suppliers</a>
+            <a asp-controller="Inventory" asp-action="Index" class="tint-1"><i class="icon-layers"></i>Inventory</a>
+            <a asp-controller="Inventory" asp-action="Reorder" class="tint-1"><i class="icon-magic-wand"></i>Smart Reorder</a>
+            <a asp-controller="Inventory" asp-action="History" class="tint-1"><i class="icon-hourglass"></i>Stock History</a>
+            <a asp-controller="Currency" asp-action="Index" class="tint-1"><i class="icon-refresh"></i>Exchange Rate</a>
+        </div>
+        @if (User.IsInRole("Admin"))
+        {
+            <h5>Admin</h5>
+            <div class="more-grid">
+                <a asp-controller="Setting" asp-action="Index" class="tint-2"><i class="icon-settings"></i>Shop Settings</a>
+                <a asp-controller="Image" asp-action="Index" class="tint-2"><i class="icon-picture"></i>Pictures</a>
+                <a asp-controller="Account" asp-action="Index" class="tint-2"><i class="icon-user"></i>Users</a>
+                <a asp-controller="Roles" asp-action="Index" class="tint-2"><i class="icon-badge"></i>Roles</a>
+                <a asp-controller="ApplyPermission" asp-action="Index" class="tint-2"><i class="icon-key"></i>User Permissions</a>
+                <a asp-controller="Permission" asp-action="Index" class="tint-2"><i class="icon-shield"></i>Permission Names</a>
+            </div>
+        }
+    </dialog>
+}

@@ -1,40 +1,7 @@
 {
   "Version": 1,
   "WorkspaceRootPath": "D:\\Asp_net\\POS_System\\",
-  "Documents": [
-    {
-      "AbsoluteMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|d:\\asp_net\\pos_system\\pos_system\\views\\shared\\_layout.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|solutionrelative:pos_system\\views\\shared\\_layout.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|d:\\asp_net\\pos_system\\pos_system\\views\\supllier\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|solutionrelative:pos_system\\views\\supllier\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|d:\\asp_net\\pos_system\\pos_system\\views\\product\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|solutionrelative:pos_system\\views\\product\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|d:\\asp_net\\pos_system\\pos_system\\views\\inventory\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|solutionrelative:pos_system\\views\\inventory\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|d:\\asp_net\\pos_system\\pos_system\\views\\customer\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|solutionrelative:pos_system\\views\\customer\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|d:\\asp_net\\pos_system\\pos_system\\views\\category\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|solutionrelative:pos_system\\views\\category\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|d:\\asp_net\\pos_system\\pos_system\\views\\currency\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|solutionrelative:pos_system\\views\\currency\\index.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|d:\\asp_net\\pos_system\\pos_system\\views\\shared\\_sidebar.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}",
-      "RelativeMoniker": "D:0:0:{7F340C9F-084F-4A28-8EC3-7DC3063CB3B4}|POS_System\\POS_System.csproj|solutionrelative:pos_system\\views\\shared\\_sidebar.cshtml||{40D31677-CBC0-4297-A9EF-89D907823A98}"
-    }
-  ],
+  "Documents": [],
   "DocumentGroupContainers": [
     {
       "Orientation": 0,
@@ -42,119 +9,43 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 0,
+          "SelectedChildIndex": -1,
           "Children": [
             {
-              "$type": "Document",
-              "DocumentIndex": 0,
-              "Title": "_Layout.cshtml",
-              "DocumentMoniker": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Shared\\_Layout.cshtml",
-              "RelativeDocumentMoniker": "POS_System\\Views\\Shared\\_Layout.cshtml",
-              "ToolTip": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Shared\\_Layout.cshtml",
-              "RelativeToolTip": "POS_System\\Views\\Shared\\_Layout.cshtml",
-              "ViewState": "AgIAABgAAAAAAAAAAAAAACsAAAAgAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2025-07-02T07:20:03.512Z",
-              "EditorCaption": ""
+              "$type": "Bookmark",
+              "Name": "ST:1:0:{d212f56b-c48a-434c-a121-1c5d80b59b9f}"
             },
             {
-              "$type": "Document",
-              "DocumentIndex": 2,
-              "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Product\\Index.cshtml",
-              "RelativeDocumentMoniker": "POS_System\\Views\\Product\\Index.cshtml",
-              "ToolTip": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Product\\Index.cshtml",
-              "RelativeToolTip": "POS_System\\Views\\Product\\Index.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAcAAABGAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2025-07-02T07:17:35.702Z",
-              "EditorCaption": ""
+              "$type": "Bookmark",
+              "Name": "ST:131:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
             },
             {
-              "$type": "Document",
-              "DocumentIndex": 3,
-              "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Inventory\\Index.cshtml",
-              "RelativeDocumentMoniker": "POS_System\\Views\\Inventory\\Index.cshtml",
-              "ToolTip": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Inventory\\Index.cshtml",
-              "RelativeToolTip": "POS_System\\Views\\Inventory\\Index.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAgAAABGAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2025-07-02T07:17:28.809Z",
-              "EditorCaption": ""
+              "$type": "Bookmark",
+              "Name": "ST:129:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
             },
             {
-              "$type": "Document",
-              "DocumentIndex": 4,
-              "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Customer\\Index.cshtml",
-              "RelativeDocumentMoniker": "POS_System\\Views\\Customer\\Index.cshtml",
-              "ToolTip": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Customer\\Index.cshtml",
-              "RelativeToolTip": "POS_System\\Views\\Customer\\Index.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAkAAABGAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2025-07-02T07:15:24.41Z",
-              "EditorCaption": ""
+              "$type": "Bookmark",
+              "Name": "ST:131:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
             },
             {
-              "$type": "Document",
-              "DocumentIndex": 5,
-              "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Category\\Index.cshtml",
-              "RelativeDocumentMoniker": "POS_System\\Views\\Category\\Index.cshtml",
-              "ToolTip": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Category\\Index.cshtml",
-              "RelativeToolTip": "POS_System\\Views\\Category\\Index.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2025-07-02T07:14:55.5Z",
-              "EditorCaption": ""
+              "$type": "Bookmark",
+              "Name": "ST:132:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
             },
             {
-              "$type": "Document",
-              "DocumentIndex": 1,
-              "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Supllier\\Index.cshtml",
-              "RelativeDocumentMoniker": "POS_System\\Views\\Supllier\\Index.cshtml",
-              "ToolTip": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Supllier\\Index.cshtml",
-              "RelativeToolTip": "POS_System\\Views\\Supllier\\Index.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA0AAAAbAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2025-07-02T06:59:52.865Z",
-              "EditorCaption": ""
+              "$type": "Bookmark",
+              "Name": "ST:130:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
             },
             {
-              "$type": "Document",
-              "DocumentIndex": 6,
-              "Title": "Index.cshtml",
-              "DocumentMoniker": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Currency\\Index.cshtml",
-              "RelativeDocumentMoniker": "POS_System\\Views\\Currency\\Index.cshtml",
-              "ToolTip": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Currency\\Index.cshtml",
-              "RelativeToolTip": "POS_System\\Views\\Currency\\Index.cshtml",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAkAAABGAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2025-07-02T06:58:39.66Z",
-              "EditorCaption": ""
+              "$type": "Bookmark",
+              "Name": "ST:133:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
             },
             {
-              "$type": "Document",
-              "DocumentIndex": 7,
-              "Title": "_Sidebar.cshtml",
-              "DocumentMoniker": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Shared\\_Sidebar.cshtml",
-              "RelativeDocumentMoniker": "POS_System\\Views\\Shared\\_Sidebar.cshtml",
-              "ToolTip": "D:\\Asp_net\\POS_System\\POS_System\\Views\\Shared\\_Sidebar.cshtml",
-              "RelativeToolTip": "POS_System\\Views\\Shared\\_Sidebar.cshtml",
-              "ViewState": "AgIAABkAAAAAAAAAAAAswDUAAAAZAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000759|",
-              "WhenOpened": "2025-07-02T06:47:28.391Z",
-              "EditorCaption": ""
+              "$type": "Bookmark",
+              "Name": "ST:134:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
             },
             {
               "$type": "Bookmark",
               "Name": "ST:0:0:{1c4feeaa-4718-4aa9-859d-94ce25d182ba}"
-            },
-            {
-              "$type": "Bookmark",
-              "Name": "ST:1:0:{d212f56b-c48a-434c-a121-1c5d80b59b9f}"
             },
             {
               "$type": "Bookmark",
@@ -179,6 +70,14 @@
             {
               "$type": "Bookmark",
               "Name": "ST:128:0:{1fc202d4-d401-403c-9834-5b218574bb67}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:129:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:132:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
             },
             {
               "$type": "Bookmark",

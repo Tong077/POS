@@ -4,46 +4,45 @@
     var create = await Me.CanAsync("Create");
     var edit = await Me.CanAsync("Update");
     var delete = await Me.CanAsync("Delete");
+    var counts = (Dictionary<int, int>)ViewBag.Counts;
 }
-<div class="card">
-    <div class="card-body">
-        <div class="table-head">
-            <h4 class="card-title">Suppliers</h4>
-            <div class="table-buttons">
-                <partial name="_Export" model='"suppliers"' />
-                @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add supplier</a> }
-            </div>
-        </div>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
-            {
-                <partial name="_EmptyTable" model='("fa-truck", "No suppliers yet.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Supplier</th><th>Phone</th><th>Email</th><th>Address</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var item in Model)
-                            {
-                                <tr>
-                                    <td><strong>@item.SupplierName</strong></td>
-                                    <td>@item.Phone</td>
-                                    <td>@item.Email</td>
-                                    <td>@item.Address</td>
-                                    <td class="row-actions">
-                                        @if (edit) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-SupplierId="@item.SupplierId" aria-label="Edit @item.SupplierName" title="Edit"><i class="fa-solid fa-pen"></i></a> }
-                                        @if (delete) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-SupplierId="@item.SupplierId" aria-label="Delete @item.SupplierName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
-            }
-        </div>
+<partial name="_Tabs" model='"products"' />
+<div class="table-head">
+    <h4 class="page-title">Suppliers</h4>
+    <div class="table-buttons">
+        <partial name="_Export" model='"suppliers"' />
+        @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add supplier</a> }
     </div>
+</div>
+<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-truck", "No suppliers yet.")' /></div>
+    }
+    else
+    {
+        <div class="item-cards">
+            @foreach (var item in Model)
+            {
+                var count = counts.GetValueOrDefault(item.SupplierId);
+                <article class="item-card">
+                    <div class="item-top">
+                        <span class="thumb tint-@(item.SupplierId % 4)"><i class="fa-solid fa-truck"></i></span>
+                        <div>
+                            <h5>@item.SupplierName</h5>
+                            <a class="item-phone" href="@Url.Action("Index", "Product", new { q = item.SupplierName })">@count product@(count == 1 ? "" : "s")</a>
+                        </div>
+                    </div>
+                    <p class="item-info">@string.Join(" · ", new[] { item.Phone, item.Email, item.Address }.Where(x => !string.IsNullOrEmpty(x)))</p>
+                    <div class="item-buttons">
+                        @if (edit) { <a class="btn btn-soft" asp-action="Edit" asp-route-SupplierId="@item.SupplierId" aria-label="Edit @item.SupplierName">Edit</a> }
+                        @if (!string.IsNullOrEmpty(item.Phone)) { <a class="btn btn-soft green" href="tel:@item.Phone" aria-label="Call @item.SupplierName"><i class="fa-solid fa-phone mr-2"></i>Call</a> }
+                        @if (delete) { <a class="btn btn-soft icon" asp-action="Delete" asp-route-SupplierId="@item.SupplierId" aria-label="Delete @item.SupplierName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
+                    </div>
+                </article>
+            }
+        </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

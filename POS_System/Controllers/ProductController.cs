@@ -16,8 +16,9 @@ namespace POS_System.Controllers
         private readonly IImageRepository _image;
         private readonly IInventoryRepository _inventory;
         private readonly ICurrencyRepository _currency;
+        private readonly ISettingRepository _setting;
         public ProductController(IProductRepository product, ICateogyRepository cateogy, ISupplierRepository supplier, IImageRepository image,
-            IInventoryRepository inventory, ICurrencyRepository currency)
+            IInventoryRepository inventory, ICurrencyRepository currency, ISettingRepository setting)
         {
             _product = product;
             _cateogy = cateogy;
@@ -25,11 +26,20 @@ namespace POS_System.Controllers
             _image = image;
             _inventory = inventory;
             _currency = currency;
+            _setting = setting;
         }
 
-        public async Task<IActionResult> Index()
+        // category and low come from the buttons above the products
+        public async Task<IActionResult> Index(int? category, bool low = false)
         {
             var products = await _product.GetAll();
+            var lowLevel = _setting.Get().LowStockLevel;
+            ViewBag.Categories = (await _cateogy.GetAll()).OrderBy(c => c.CategoryName).ToList();
+            ViewBag.LowLevel = lowLevel;
+            ViewBag.Category = category;
+            ViewBag.Low = low;
+            if (category != null) products = products.Where(p => (p.Category?.CategoryId ?? p.CategoryId) == category).ToList();
+            if (low) products = products.Where(p => (p.StockQuantity ?? 0) <= lowLevel).ToList();
             return View("Index", this.ToPage(products, p => $"{p.ProductName} {p.Barcode} {p.Description} {p.Category?.CategoryName} {p.Supplier?.SupplierName}"));
         }
 

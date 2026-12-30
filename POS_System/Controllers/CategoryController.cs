@@ -10,14 +10,19 @@ namespace POS_System.Controllers
     public class CategoryController : Controller
     {
         private readonly ICateogyRepository _categoryRepository;
-        public CategoryController(ICateogyRepository categoryRepository)
+        private readonly IProductRepository _product;
+        public CategoryController(ICateogyRepository categoryRepository, IProductRepository product)
         {
+            _product = product;
             _categoryRepository = categoryRepository;
         }
         public async Task<IActionResult> Index()
         {
             var categories = await _categoryRepository.GetAll();
-            return View("Index", this.ToPage(categories.OrderBy(c => c.CategoryId), c => $"{c.CategoryName} {c.Description}"));
+            var sorted = categories.OrderBy(c => c.CategoryName).ToList();
+            ViewBag.Order = sorted.Select(c => c.CategoryId).ToList(); // the color of a category comes from its place in this list
+            ViewBag.Counts = (await _product.GetAll()).GroupBy(p => p.Category?.CategoryId ?? p.CategoryId ?? 0).ToDictionary(g => g.Key, g => g.Count());
+            return View("Index", this.ToPage(sorted, c => $"{c.CategoryName} {c.Description}"));
         }
 
         [HttpGet]

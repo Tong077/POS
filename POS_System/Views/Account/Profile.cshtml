@@ -1,65 +1,40 @@
-@using Microsoft.AspNetCore.Identity
-@using POS_System.Models
-@inject UserManager<ApplicationUser> UserManager
 @model POS_System.Models.DTO.EditUserDTO
-@{
-    ViewData["Title"] = "User Profile";
-}
-
-<div class="mt-1">
-    <div class="row">
-        <!-- Profile Sidebar -->
-        <div class="col-md-4">
-            <div class="card shadow-sm">
-                <div class="card-body text-center">
-                    <div class="mb-3">
-                        <partial name="_Avatar" model='(Model.CurrentImagePath, Model.DisplayUsername, "big")' />
-                    </div>
-                    <h4>@Model.DisplayUsername</h4>
-                    <p class="text-muted">@Model.Email</p>
-                    <span class="badge badge-primary">@Model.SelectedRole</span>
-                </div>
+@{ ViewData["Title"] = "My profile"; }
+<div class="table-head"><h4 class="page-title">My profile</h4></div>
+<div class="profile">
+    <div class="card"><div class="card-body profile-card">
+        <partial name="_Avatar" model='(Model.CurrentImagePath, Model.DisplayUsername, "big")' />
+        <strong>@Model.DisplayUsername</strong>
+        <span>@Model.Email</span>
+        <span class="tag good">@Model.SelectedRole</span>
+    </div></div>
+    <div class="card"><div class="card-body">
+        <form asp-controller="Account" asp-action="UpdateProFile" method="post" enctype="multipart/form-data">
+            <input type="hidden" asp-for="Id" />
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="form-group">
+                <label asp-for="DisplayUsername">Name</label>
+                <input asp-for="DisplayUsername" class="form-control" required />
+                <span asp-validation-for="DisplayUsername" class="text-danger"></span>
             </div>
-        </div>
-
-        <!-- Profile Edit Form -->
-        <div class="col-md-8">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <h4 class="mb-3">My details</h4>
-                    <form asp-controller="Account" asp-action="UpdateProFile" method="post" enctype="multipart/form-data">
-                        <input type="hidden" asp-for="Id" />
-
-                        <div class="form-group">
-                            <label asp-for="DisplayUsername">Name</label>
-                            <input asp-for="DisplayUsername" class="form-control" required />
-                            <span asp-validation-for="DisplayUsername" class="text-danger"></span>
-                        </div>
-
-                        <div class="form-group">
-                            <label asp-for="Email">Email (used to log in)</label>
-                            <input asp-for="Email" type="email" class="form-control" required />
-                            <span asp-validation-for="Email" class="text-danger"></span>
-                        </div>
-
-                        @if (User.IsInRole("Admin"))
-                        {
-                            <div class="form-group">
-                                <label asp-for="SelectedRole">Role</label>
-                                <select asp-for="SelectedRole" asp-items="ViewBag.Roles" class="form-control"></select>
-                                <span asp-validation-for="SelectedRole" class="text-danger"></span>
-                            </div>
-                        }
-
-                        <partial name="_UserImage" model="Model.CurrentImagePath" />
-
-                        <div class="form-actions">
-                            <a asp-controller="Home" asp-action="Index" class="btn btn-light">Cancel</a>
-                            <button type="submit" class="btn btn-primary">Save my profile</button>
-                        </div>
-                    </form>
-                </div>
+            <div class="form-group">
+                <label asp-for="Email">Email (used to log in)</label>
+                <input asp-for="Email" type="email" class="form-control" required />
+                <span asp-validation-for="Email" class="text-danger"></span>
             </div>
-        </div>
-    </div>
+            @if (User.IsInRole("Admin"))
+            {
+                <div class="form-group">
+                    <label asp-for="SelectedRole">Role</label>
+                    <select asp-for="SelectedRole" asp-items="ViewBag.Roles" class="form-control"></select>
+                    <span asp-validation-for="SelectedRole" class="text-danger"></span>
+                </div>
+            }
+            <partial name="_UserImage" model="Model.CurrentImagePath" />
+            <div class="form-actions">
+                <a asp-controller="Home" asp-action="Index" class="btn btn-light">Cancel</a>
+                <button type="submit" class="btn btn-primary">Save my profile</button>
+            </div>
+        </form>
+    </div></div>
 </div>

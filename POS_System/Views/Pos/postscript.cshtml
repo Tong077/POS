@@ -23,7 +23,7 @@
     const khqrOn = @Json.Serialize(settings.KhqrOn);
     const pairs = @Json.Serialize(ViewBag.Pairs);            // products often bought together
     const cart = new Map();                                  // product id -> quantity
-    let currency = 'USD', payment = 'Cash', category = '', busy = false, usePoints = false, khqrTimer;
+    let currency = 'USD', payment = 'Cash', category = '', busy = false, usePoints = false, paying = false, khqrTimer;
     const $id = id => document.getElementById(id);
     const search = $id('searchInput');
 
@@ -59,18 +59,23 @@
     }
     const paid = () => ({ usd: parseFloat($id('paidUSD').value) || 0, khr: parseFloat($id('paidKHR').value) || 0 });
 
+    // Every category has its own color, the same as on the Products page
+    const chips = [...document.querySelectorAll('#categoryChips [data-category]:not([data-category=""])')].map(c => c.dataset.category);
+    const tint = id => chips.includes(String(id)) ? 'tint-' + chips.indexOf(String(id)) % 4 : 'tint-none';
+
     function drawProducts() {
         const text = search.value.trim().toLowerCase();
         const found = products.filter(p =>
             (!category || String(p.category) === category) &&
             (!text || p.name.toLowerCase().includes(text) || (p.barcode || '').toLowerCase().includes(text)));
         $id('productGrid').innerHTML = found.map(p => {
-            const left = p.stock - (cart.get(p.id) || 0);
-            return `<button type="button" class="product-card" data-id="${p.id}" ${left <= 0 ? 'disabled' : ''}>
+            const qty = cart.get(p.id) || 0, left = p.stock - qty;
+            return `<button type="button" class="product-card ${tint(p.category)}" data-id="${p.id}" ${left <= 0 ? 'disabled' : ''}>
                 ${p.image ? `<img class="pic" src="${escapeHtml(p.image)}" alt="" loading="lazy">` : '<span class="pic"><i class="fa-solid fa-box"></i></span>'}
                 <div class="name">${escapeHtml(p.name)}</div>
                 <span class="price">${money(p.price, p.currency)}</span>
                 <span class="stock">${left <= 0 ? 'No more stock' : left + ' in stock'}</span>
+                ${qty ? `<span class="in-cart">${qty}</span>` : ''}
             </button>`;
         }).join('') || `<div class="empty-state" style="grid-column: 1 / -1;"><i class="fa-solid fa-box-open"></i>${products.length ? 'No product found.' : 'No products yet. Add products and stock first.'}</div>`;
     }
@@ -83,11 +88,10 @@
             const p = find(id), price = convert(p.price, p.currency, currency);
             count += qty;
             return `<div class="cart-item" data-id="${id}">
-                <div class="info"><strong>${escapeHtml(p.name)}</strong><small>${money(price, currency)} each</small></div>
+                <div class="info"><strong>${escapeHtml(p.name)}</strong><small>${qty} x ${money(price, currency)} = <b>${money(round(price * qty, currency), currency)}</b></small></div>
                 <div class="qty">
                     <button type="button" data-step="-1" aria-label="Less">−</button><span>${qty}</span><button type="button" data-step="1" aria-label="More">+</button>
                 </div>
-                <strong class="num">${money(round(price * qty, currency), currency)}</strong>
             </div>`;
         }).join('') || '<div class="empty-state p-3">Tap a product to add it</div>';
         $id('cartCount').textContent = count;
@@ -95,11 +99,17 @@
         $id('cartBar').innerHTML = `<span>${count} item(s)</span><strong>${money(t.total, currency)}</strong><span>See cart <i class="fa-solid fa-chevron-down"></i></span>`;
         showCartBar();
         $id('subTotal').textContent = money(t.sub, currency);
+        $id('subTotal').parentElement.hidden = t.sub === t.total; // only useful with a discount, points or tax
         $id('taxRow').style.display = taxPercent > 0 ? '' : 'none';
         $id('taxAmount').textContent = money(t.tax, currency);
         $id('total-amount').textContent = money(t.total, currency);
         $id('otherTotal').textContent = '≈ ' + money(convert(t.total, currency, other), other);
+        $id('payTotal').textContent = $id('total-amount').textContent;
+        $id('payOther').textContent = $id('otherTotal').textContent;
+        $id('openPay').disabled = cart.size === 0;
         $id('payButton').disabled = busy || cart.size === 0;
+        $id('payButton').textContent = payment === 'KHQR' && khqrOn && t.total > 0 ? 'Show the KHQR code' : payment === 'Card' ? 'Card is paid' : 'Money received';
+        if (cart.size === 0) showPay(false);
         const balance = customerPoints();
         $id('pointsRow').style.display = balance > 0 ? '' : 'none';
         $id('pointsText').textContent = t.points ? `${t.points.toLocaleString('en-US')} points: -${money(t.pointsDiscount, currency)}` : balance.toLocaleString('en-US') + ' points';
@@ -107,7 +117,27 @@
         $id('usePoints').setAttribute('aria-pressed', usePoints);
         if ($id('khqrHint')) $id('khqrHint').style.display = payment === 'KHQR' ? '' : 'none';
         drawPairs();
+        drawNotes(t);
         drawChange(t);
+    }
+
+    // The cart has 2 steps: the products, then the payment
+    function showPay(on) {
+        const next = on && cart.size > 0;
+        if (next === paying) return;
+        paying = next;
+        $id('cartStep').hidden = paying;
+        $id('payStep').hidden = !paying;
+        if (paying) $id('backToCart').focus({ preventScroll: true });
+        if (paying && innerWidth < 992) $id('cart').scrollIntoView();
+    }
+
+    // Quick buttons: the exact total and the bank notes a customer would really give for it
+    function drawNotes(t) {
+        const notes = currency === 'KHR' ? [1000, 5000, 10000, 20000, 50000, 100000] : [1, 5, 10, 20, 50, 100];
+        const amounts = [...new Set(notes.map(n => Math.ceil(t.total / n - 1e-9) * n))].filter(a => a > t.total).sort((a, b) => a - b).slice(0, 5);
+        $id('cashNotes').innerHTML = [t.total, ...amounts].map((a, i) =>
+            `<button type="button" data-amount="${a}">${i === 0 ? 'Exact' : currency === 'KHR' ? a.toLocaleString('en-US') + ' ៛' : '$' + a.toLocaleString('en-US')}</button>`).join('');
     }
 
     // "Often bought together" for the products in the cart
@@ -129,10 +159,12 @@
         t = t || totals();
         const p = paid();
         $id('cashBox').style.display = payment === 'Cash' ? '' : 'none';
-        if (!p.usd && !p.khr) { $id('changeText').textContent = ''; return; }
+        if (payment !== 'Cash' || (!p.usd && !p.khr)) { $id('changeText').textContent = ''; $id('changeText').className = ''; $id('cashNotes').querySelectorAll('.active').forEach(b => b.classList.remove('active')); return; }
+        const inOther = currency === 'KHR' ? p.usd : p.khr, given = currency === 'KHR' ? p.khr : p.usd;
+        $id('cashNotes').querySelectorAll('button').forEach(b => b.classList.toggle('active', !inOther && given === +b.dataset.amount));
         const change = round(convert(p.usd, 'USD', currency) + convert(p.khr, 'KHR', currency) - t.total, currency);
-        $id('changeText').textContent = (change < 0 ? 'Still need ' : 'Change ') + money(Math.abs(change), currency);
-        $id('changeText').style.color = change < 0 ? 'var(--pos-red)' : 'var(--pos-green)';
+        $id('changeText').textContent = (change < 0 ? 'Still need ' : 'Give change ') + money(Math.abs(change), currency);
+        $id('changeText').className = 'change ' + (change < 0 ? 'bad' : 'good');
     }
 
     function changeQty(id, step) {
@@ -212,6 +244,7 @@
         $id('discount').value = 0;
         $id('customerSelect').value = '';
         search.value = '';
+        showPay(false);
         drawCart(); drawProducts();
     }
 
@@ -223,7 +256,7 @@
             onPick(button.dataset);
         });
     }
-    pick('currencyButtons', d => { currency = d.value; drawCart(); });
+    pick('currencyButtons', d => { currency = d.value; ['paidUSD', 'paidKHR'].forEach(i => $id(i).value = ''); drawCart(); });
     pick('paymentButtons', d => { payment = d.value; drawCart(); });
     pick('categoryChips', d => { category = d.category; drawProducts(); });
 
@@ -231,12 +264,15 @@
     $id('order-list').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) changeQty(+b.closest('.cart-item').dataset.id, +b.dataset.step); });
     $id('discount').addEventListener('input', drawCart);
     ['paidUSD', 'paidKHR'].forEach(i => $id(i).addEventListener('input', () => drawChange()));
-    $id('exactCash').addEventListener('click', () => {
-        const total = totals().total;
-        $id('paidUSD').value = currency === 'USD' ? total : '';
-        $id('paidKHR').value = currency === 'KHR' ? total : '';
+    $id('cashNotes').addEventListener('click', e => {
+        const button = e.target.closest('button');
+        if (!button) return;
+        $id('paidUSD').value = currency === 'USD' ? button.dataset.amount : '';
+        $id('paidKHR').value = currency === 'KHR' ? button.dataset.amount : '';
         drawChange();
     });
+    $id('openPay').addEventListener('click', () => showPay(true));
+    $id('backToCart').addEventListener('click', () => { showPay(false); $id('openPay').focus(); });
     $id('clearCart').addEventListener('click', async () => {
         if (cart.size === 0 || await askConfirm('Clear the cart?', 'All products in this cart will be removed.', 'Clear cart')) reset();
     });
@@ -260,7 +296,7 @@
     });
     document.addEventListener('keydown', e => {
         if (e.key === 'F2') { e.preventDefault(); search.focus(); search.select(); }
-        if (e.key === 'F9' && !document.querySelector('.modal.show')) { e.preventDefault(); pay(); }
+        if (e.key === 'F9' && !document.querySelector('.modal.show')) { e.preventDefault(); if (paying) pay(); else showPay(true); }
     });
     $('#doneModal').on('hidden.bs.modal', () => search.focus());
 

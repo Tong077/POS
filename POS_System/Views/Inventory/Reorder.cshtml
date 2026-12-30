@@ -1,48 +1,53 @@
+@inject POS_System.Service.IImageRepository Image
 @model X.PagedList.IPagedList<POS_System.Models.DTO.ReorderSuggestion>
 @{
     ViewData["Title"] = "Smart Reorder";
     var canAdd = await Me.CanAsync("Create");
 }
-<div class="card">
-    <div class="card-body">
-        <h4 class="card-title">Smart Reorder</h4>
-        <p>Based on what you sold in the last 30 days.</p>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
+<partial name="_Tabs" model='"stock"' />
+<div class="table-head">
+    <div>
+        <h4 class="page-title">What to order</h4>
+        <p class="page-help">A guess from what you sold in the last 30 days.</p>
+    </div>
+</div>
+<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-circle-check", "All products have enough stock.")' /></div>
+    }
+    else
+    {
+        <div class="item-cards">
+            @foreach (var item in Model)
             {
-                <partial name="_EmptyTable" model='("fa-circle-check", "All products have enough stock.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Product</th><th>Supplier</th><th class="num">In stock</th><th class="num">Sold per day</th><th>Will run out</th><th class="num">Order about</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var item in Model)
-                            {
-                                <tr>
-                                    <td>@item.ProductName</td>
-                                    <td>@item.SupplierName</td>
-                                    <td class="num">@item.StockQuantity.ToString("0.##")</td>
-                                    <td class="num">@item.SoldPerDay.ToString("0.#")</td>
-                                    <td>
-                                        @if (item.StockQuantity <= 0) { <span class="tag bad">Out of stock</span> }
-                                        else if (item.DaysLeft == null) { <span class="tag">Low stock, no recent sales</span> }
-                                        else if (item.DaysLeft < 1) { <span class="tag bad">Today</span> }
-                                        else { <span class="tag warn">In about @item.DaysLeft day(s)</span> }
-                                    </td>
-                                    <td class="num"><strong>@item.SuggestedQuantity.ToString("0")</strong></td>
-                                    <td>
-                                        @if (canAdd) { <a asp-action="Create" asp-route-productId="@item.ProductId" asp-route-quantity="@item.SuggestedQuantity.ToString("0")" class="btn btn-sm btn-primary">Add stock</a> }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
+                var (level, text) = item.StockQuantity <= 0 ? ("low", "Out of stock")
+                    : item.DaysLeft == null ? ("", "Low, no recent sales")
+                    : item.DaysLeft < 1 ? ("low", "Runs out today")
+                    : ("soon", $"Runs out in about {item.DaysLeft} day(s)");
+                <article class="item-card">
+                    <div class="item-top">
+                        @if (!string.IsNullOrEmpty(item.Image)) { <img src="@Image.GetUrl(item.Image, "products")" class="thumb" alt="" loading="lazy" /> }
+                        else { <span class="thumb"><i class="fa-solid fa-box"></i></span> }
+                        <div>
+                            <h5>@item.ProductName</h5>
+                            <span class="item-phone">@item.SupplierName</span>
+                        </div>
+                    </div>
+                    <div class="item-stock @level"><span>@text</span></div>
+                    <dl class="item-facts">
+                        <div><dt>In stock</dt><dd>@item.StockQuantity.ToString("0.##")</dd></div>
+                        <div><dt>Sold per day</dt><dd>@item.SoldPerDay.ToString("0.#")</dd></div>
+                        <div><dt>Order about</dt><dd class="big">@item.SuggestedQuantity.ToString("0")</dd></div>
+                    </dl>
+                    @if (canAdd)
+                    {
+                        <div class="item-buttons"><a asp-action="Create" asp-route-productId="@item.ProductId" asp-route-quantity="@item.SuggestedQuantity.ToString("0")" class="btn btn-soft green" aria-label="Add stock for @item.ProductName">It arrived: add stock</a></div>
+                    }
+                </article>
             }
         </div>
-    </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

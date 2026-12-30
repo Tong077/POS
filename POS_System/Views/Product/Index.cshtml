@@ -5,53 +5,68 @@
     var create = await Me.CanAsync("Create");
     var edit = await Me.CanAsync("Update");
     var delete = await Me.CanAsync("Delete");
+    var categories = (List<POS_System.Models.Category>)ViewBag.Categories;
+    var lowLevel = (decimal)ViewBag.LowLevel;
+    var category = (int?)ViewBag.Category;
+    var low = (bool)ViewBag.Low;
+    // Every category has its own color, the same as on the Sell screen
+    string Tint(int? id) => categories.FindIndex(c => c.CategoryId == id) is var i && i >= 0 ? "tint-" + i % 4 : "tint-none";
 }
-<div class="card">
-    <div class="card-body">
-        <div class="table-head">
-            <h4 class="card-title">Products</h4>
-            <div class="table-buttons">
-                <partial name="_Export" model='"products"' />
-                @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add product</a> }
-            </div>
-        </div>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
-            {
-                <partial name="_EmptyTable" model='("fa-box-open", "No products yet.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th></th><th>Product</th><th>Barcode</th><th>Category</th><th>Supplier</th><th class="num">Price</th><th class="num">In stock</th><th>POS</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var pro in Model)
-                            {
-                                <tr>
-                                    <td>
-                                        @if (!string.IsNullOrEmpty(pro.Image)) { <img src="@Image.GetUrl(pro.Image, "products")" class="thumb" alt="" loading="lazy" /> }
-                                        else { <span class="thumb"><i class="fa-solid fa-box"></i></span> }
-                                    </td>
-                                    <td><strong>@pro.ProductName</strong><br /><small class="text-muted">@pro.Description</small></td>
-                                    <td>@pro.Barcode</td>
-                                    <td>@pro.Category?.CategoryName</td>
-                                    <td>@pro.Supplier?.SupplierName</td>
-                                    <td class="num">@MoneyHelper.Format(pro.Price, pro.Currency)</td>
-                                    <td class="num">@pro.StockQuantity?.ToString("0.##")</td>
-                                    <td><span class="tag @(pro.IsActive ? "good" : "")">@(pro.IsActive ? "Shown" : "Hidden")</span></td>
-                                    <td class="row-actions">
-                                        @if (edit) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-productId="@pro.ProductId" aria-label="Edit @pro.ProductName"><i class="fa-solid fa-pen"></i></a> }
-                                        @if (delete) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-productId="@pro.ProductId" aria-label="Delete @pro.ProductName"><i class="fa-solid fa-trash"></i></a> }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
-            }
-        </div>
+<partial name="_Tabs" model='"products"' />
+<div class="table-head">
+    <h4 class="page-title">Products</h4>
+    <div class="table-buttons">
+        <partial name="_Export" model='"products"' />
+        @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add product</a> }
     </div>
+</div>
+<div class="filters">
+    <partial name="_TableSearch" model="Model" />
+    <nav class="category-chips" aria-label="Show only">
+        <a asp-action="Index" class="chip @(category == null && !low ? "active" : "")">All</a>
+        <a href="@Url.Action("Index", new { low = true })" class="chip @(low ? "active" : "")">Running out</a>
+        @foreach (var c in categories)
+        {
+            <a href="@Url.Action("Index", new { category = c.CategoryId })" class="chip @(category == c.CategoryId ? "active" : "")">@c.CategoryName</a>
+        }
+    </nav>
+</div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-box-open", low ? "Good news: nothing is running out." : "No products here yet.")' /></div>
+    }
+    else
+    {
+        <div class="item-cards">
+            @foreach (var pro in Model)
+            {
+                var isLow = (pro.StockQuantity ?? 0) <= lowLevel;
+                <article class="item-card">
+                    <div class="item-top">
+                        @if (!string.IsNullOrEmpty(pro.Image)) { <img src="@Image.GetUrl(pro.Image, "products")" class="thumb" alt="" loading="lazy" /> }
+                        else { <span class="thumb @Tint(pro.Category?.CategoryId ?? pro.CategoryId)"><i class="fa-solid fa-box"></i></span> }
+                        <div>
+                            <h5>@pro.ProductName</h5>
+                            <strong>@MoneyHelper.Format(pro.Price, pro.Currency)</strong>
+                        </div>
+                    </div>
+                    <p class="item-info">
+                        @string.Join(" · ", new[] { pro.Category?.CategoryName, pro.Supplier?.SupplierName, pro.Barcode }.Where(x => !string.IsNullOrEmpty(x)))
+                        @if (!pro.IsActive) { <span class="tag">Hidden from Sell</span> }
+                    </p>
+                    <div class="item-stock @(isLow ? "low" : "")">
+                        <span>@(pro.StockQuantity > 0 ? (isLow ? "Only " : "") + pro.StockQuantity?.ToString("0.##") + " left" : "No stock")</span>
+                        <span>@(isLow ? "Order now" : "OK")</span>
+                    </div>
+                    <div class="item-buttons">
+                        @if (edit) { <a class="btn btn-soft" asp-action="Edit" asp-route-productId="@pro.ProductId" aria-label="Edit @pro.ProductName">Edit</a> }
+                        @if (create) { <a class="btn btn-soft green" asp-controller="Inventory" asp-action="Create" asp-route-productId="@pro.ProductId" aria-label="Add stock for @pro.ProductName">Add stock</a> }
+                        @if (delete) { <a class="btn btn-soft icon" asp-action="Delete" asp-route-productId="@pro.ProductId" aria-label="Delete @pro.ProductName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
+                    </div>
+                </article>
+            }
+        </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

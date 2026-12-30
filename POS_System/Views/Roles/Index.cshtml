@@ -1,42 +1,40 @@
 @model X.PagedList.IPagedList<POS_System.Models.ApplicationRole>
-@{
-    ViewData["Title"] = "Roles";
-}
-<div class="card">
-    <div class="card-body">
-        <div class="table-head">
-            <h4 class="card-title">Roles</h4>
-            <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add role</a>
-        </div>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
-            {
-                <partial name="_EmptyTable" model='("fa-id-badge", "No roles yet.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Role</th><th>Description</th><th>Status</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var item in Model)
-                            {
-                                <tr>
-                                    <td><strong>@item.RoleName</strong></td>
-                                    <td>@item.Description</td>
-                                    <td><span class="tag @(item.IsActive ? "good" : "")">@(item.IsActive ? "On" : "Off")</span></td>
-                                    <td class="row-actions">
-                                        <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-id="@item.RoleId" aria-label="Edit @item.RoleName" title="Edit"><i class="fa-solid fa-pen"></i></a>
-                                        <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-id="@item.RoleId" aria-label="Delete @item.RoleName" title="Delete"><i class="fa-solid fa-trash"></i></a>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
-            }
-        </div>
+@{ ViewData["Title"] = "Roles"; }
+<partial name="_Tabs" model='"people"' />
+<div class="table-head">
+    <div>
+        <h4 class="page-title">Roles</h4>
+        <p class="page-help">The job of a person, for example Cashier.</p>
     </div>
+    <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add role</a>
+</div>
+<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-id-badge", "No roles yet.")' /></div>
+    }
+    else
+    {
+        <div class="item-cards">
+            @foreach (var item in Model)
+            {
+                <article class="item-card">
+                    <div class="item-top">
+                        <span class="thumb tint-@(item.Id % 4)"><i class="fa-solid fa-id-badge"></i></span>
+                        <div>
+                            <h5>@item.RoleName</h5>
+                            <span class="tag @(item.IsActive ? "good" : "")">@(item.IsActive ? "On" : "Off")</span>
+                        </div>
+                    </div>
+                    <p class="item-info">@item.Description</p>
+                    <div class="item-buttons">
+                        <a class="btn btn-soft" asp-action="Edit" asp-route-id="@item.RoleId" aria-label="Edit @item.RoleName">Edit</a>
+                        <a class="btn btn-soft icon" asp-action="Delete" asp-route-id="@item.RoleId" aria-label="Delete @item.RoleName" title="Delete"><i class="fa-solid fa-trash"></i></a>
+                    </div>
+                </article>
+            }
+        </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

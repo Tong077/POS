@@ -1,49 +1,67 @@
+@inject POS_System.Service.IImageRepository Image
 @model X.PagedList.IPagedList<POS_System.Models.Inventory>
 @{
     ViewData["Title"] = "Inventory";
     var edit = await Me.CanAsync("Update");
     var create = await Me.CanAsync("Create");
+    var show = (string?)ViewBag.Show;
+    var lowLevel = (decimal)ViewBag.LowLevel;
 }
-<div class="card">
-    <div class="card-body">
-        <div class="table-head">
-            <h4 class="card-title">Inventory</h4>
-            <div class="table-buttons">
-                <partial name="_Export" model='"inventory"' />
-                @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add stock</a> }
-            </div>
-        </div>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
-            {
-                <partial name="_EmptyTable" model='("fa-warehouse", "No stock yet. Add a product first, then add its stock.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Product</th><th class="num">In stock</th><th class="num">Cost each</th><th class="num">Total cost</th><th>Last change</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var item in Model)
-                            {
-                                <tr>
-                                    <td>@item.Product?.ProductName</td>
-                                    <td class="num">@item.StockQuantity.ToString("0.##")</td>
-                                    <td class="num">@MoneyHelper.Format(item.CostPrice, item.Currency)</td>
-                                    <td class="num">@MoneyHelper.Format(item.TotalCost, item.Currency)</td>
-                                    <td>@item.LastUpdated.ToString("dd MMM yyyy HH:mm")</td>
-                                    <td class="row-actions">
-                                        <a asp-action="History" asp-route-productId="@item.ProductId" class="btn btn-sm btn-light">History</a>
-                                        @if (edit) { <a asp-action="Edit" asp-route-id="@item.ProductId" class="btn btn-sm btn-primary">Correct stock</a> }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
-            }
-        </div>
+<partial name="_Tabs" model='"stock"' />
+<div class="table-head">
+    <h4 class="page-title">Stock</h4>
+    <div class="table-buttons">
+        <partial name="_Export" model='"inventory"' />
+        @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add stock</a> }
     </div>
+</div>
+<div class="facts">
+    @if (ViewBag.StockValue != null) { <div><span>Money in your stock</span><strong>@MoneyHelper.Format((decimal)ViewBag.StockValue, "USD")</strong></div> }
+    <div><span>Products with stock records</span><strong>@ViewBag.Total</strong></div>
+    <a asp-action="Reorder"><span>Running out or empty</span><strong>@(ViewBag.LowCount + ViewBag.EmptyCount)</strong></a>
+</div>
+<div class="filters">
+    <partial name="_TableSearch" model="Model" />
+    <nav class="category-chips" aria-label="Show only">
+        <a href="@Url.Action("Index")" class="chip @(show is not ("low" or "empty") ? "active" : "")">All</a>
+        <a href="@Url.Action("Index", new { show = "low" })" class="chip @(show == "low" ? "active" : "")">Running out (@ViewBag.LowCount)</a>
+        <a href="@Url.Action("Index", new { show = "empty" })" class="chip @(show == "empty" ? "active" : "")">Empty (@ViewBag.EmptyCount)</a>
+    </nav>
+</div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-warehouse", show is "low" or "empty" ? "Good news: nothing here." : "No stock yet. Add a product first, then add its stock.")' /></div>
+    }
+    else
+    {
+        <div class="item-cards">
+            @foreach (var item in Model)
+            {
+                var isLow = item.StockQuantity <= lowLevel;
+                var name = item.Product?.ProductName;
+                <article class="item-card">
+                    <div class="item-top">
+                        @if (!string.IsNullOrEmpty(item.Product?.Image)) { <img src="@Image.GetUrl(item.Product.Image, "products")" class="thumb" alt="" loading="lazy" /> }
+                        else { <span class="thumb"><i class="fa-solid fa-box"></i></span> }
+                        <div>
+                            <h5>@name</h5>
+                            <strong class="@(isLow ? "is-low" : "")">@(item.StockQuantity > 0 ? item.StockQuantity.ToString("0.##") + " left" : "Empty")</strong>
+                        </div>
+                    </div>
+                    <dl class="item-facts">
+                        <div><dt>Cost of 1</dt><dd>@MoneyHelper.Format(item.CostPrice, item.Currency)</dd></div>
+                        <div><dt>Total cost</dt><dd>@MoneyHelper.Format(item.TotalCost, item.Currency)</dd></div>
+                        <div><dt>Last change</dt><dd>@item.LastUpdated.ToString("dd MMM, HH:mm")</dd></div>
+                    </dl>
+                    <div class="item-buttons">
+                        @if (create) { <a class="btn btn-soft green" asp-action="Create" asp-route-productId="@item.ProductId" aria-label="Add stock for @name">Add</a> }
+                        @if (edit) { <a class="btn btn-soft" asp-action="Edit" asp-route-id="@item.ProductId" aria-label="Correct the stock of @name">Correct</a> }
+                        <a class="btn btn-soft" asp-action="History" asp-route-productId="@item.ProductId" aria-label="History of @name">History</a>
+                    </div>
+                </article>
+            }
+        </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

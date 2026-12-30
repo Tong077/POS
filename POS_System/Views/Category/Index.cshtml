@@ -4,41 +4,39 @@
     var create = await Me.CanAsync("Create");
     var edit = await Me.CanAsync("Update");
     var delete = await Me.CanAsync("Delete");
+    var order = (List<int>)ViewBag.Order;
+    var counts = (Dictionary<int, int>)ViewBag.Counts;
 }
-<div class="card">
-    <div class="card-body">
-        <div class="table-head">
-            <h4 class="card-title">Categories</h4>
-            @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add category</a> }
-        </div>
-        <partial name="_TableSearch" model="Model" />
-        <div data-list>
-            @if (Model.Count == 0)
+<partial name="_Tabs" model='"products"' />
+<div class="table-head">
+    <h4 class="page-title">Categories</h4>
+    @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add category</a> }
+</div>
+<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-list", "No categories yet. Add one, for example Drinks.")' /></div>
+    }
+    else
+    {
+        <div class="item-cards">
+            @foreach (var item in Model)
             {
-                <partial name="_EmptyTable" model='("fa-list", "No categories yet.")' />
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead><tr><th>Category</th><th>Description</th><th></th></tr></thead>
-                        <tbody>
-                            @foreach (var item in Model)
-                            {
-                                <tr>
-                                    <td><strong>@item.CategoryName</strong></td>
-                                    <td>@item.Description</td>
-                                    <td class="row-actions">
-                                        @if (edit) { <a class="btn btn-sm btn-light" asp-action="Edit" asp-route-CategoryId="@item.CategoryId" aria-label="Edit @item.CategoryName" title="Edit"><i class="fa-solid fa-pen"></i></a> }
-                                        @if (delete) { <a class="btn btn-sm btn-light" asp-action="Delete" asp-route-CategoryId="@item.CategoryId" aria-label="Delete @item.CategoryName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-                <partial name="_Pager" model="Model" />
+                var count = counts.GetValueOrDefault(item.CategoryId);
+                <article class="item-card">
+                    <a class="category-tile tint-@(order.IndexOf(item.CategoryId) % 4)" href="@Url.Action("Index", "Product", new { category = item.CategoryId })">
+                        <strong>@item.CategoryName</strong>
+                        <span>@count product@(count == 1 ? "" : "s")<i class="fa-solid fa-chevron-right"></i></span>
+                    </a>
+                    <p class="item-info">@item.Description</p>
+                    <div class="item-buttons">
+                        @if (edit) { <a class="btn btn-soft" asp-action="Edit" asp-route-CategoryId="@item.CategoryId" aria-label="Edit @item.CategoryName">Edit</a> }
+                        @if (delete) { <a class="btn btn-soft icon" asp-action="Delete" asp-route-CategoryId="@item.CategoryId" aria-label="Delete @item.CategoryName" title="Delete"><i class="fa-solid fa-trash"></i></a> }
+                    </div>
+                </article>
             }
         </div>
-    </div>
+        <partial name="_Pager" model="Model" />
+    }
 </div>

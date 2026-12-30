@@ -26,6 +26,7 @@
                                 <label asp-for="@Model[i].StockQuantity">Quantity to add <span class="required-star" style="color:red">*</span></label>
                                 <input type="number" step="0.01" min="0.01" class="form-control" required asp-for="@Model[i].StockQuantity" />
                                 <span asp-validation-for="@Model[i].StockQuantity" class="text-danger"></span>
+                                <div class="quick-add" aria-label="Add to the quantity"><button type="button" data-add="1">+1</button><button type="button" data-add="6">+6</button><button type="button" data-add="12">+12</button><button type="button" data-add="24">+24</button></div>
                                 <small data-show="stock" class="form-text text-muted"></small>
                             </div>
                             <div class="form-group col-md-2">
@@ -70,12 +71,13 @@
         // Show the stock and cost we have now, and fill the last cost
         async function loadProduct(row) {
             const id = field(row, 'ProductId').value;
+            row.dataset.stock = '';
             show(row, 'stock', ''); show(row, 'cost', '');
             if (!id) return;
             try {
                 const data = await (await fetch('@Url.Action("GetInventoryDetails", "Inventory")?productId=' + id)).json();
                 if (field(row, 'ProductId').value !== id) return; // another product was selected
-                show(row, 'stock', data.exists ? 'In stock now: ' + data.stockQuantity : 'No stock yet');
+                row.dataset.stock = data.exists ? data.stockQuantity : 0;
                 if (data.exists) {
                     show(row, 'cost', 'Average cost now: ' + data.costPrice + ' ' + data.currency);
                     if (data.currency) field(row, 'Currency').value = data.currency;
@@ -90,11 +92,21 @@
         function showTotal(row) {
             const total = field(row, 'CostPrice').value * field(row, 'StockQuantity').value;
             show(row, 'total', total ? 'Total: ' + total.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + field(row, 'Currency').value : '');
+            if (!row.dataset.stock) return; // no product yet
+            const now = +row.dataset.stock, add = +field(row, 'StockQuantity').value;
+            show(row, 'stock', (now ? 'In stock now: ' + now : 'No stock yet') + (add ? '. After: ' + +(now + add).toFixed(2) : ''));
         }
 
         container.addEventListener('change', e => { if (e.target.name.endsWith('].ProductId')) loadProduct(e.target.closest('.inventory-row')); });
+        container.addEventListener('click', function (e) { // +1 +6 +12 +24
+            const button = e.target.closest('[data-add]');
+            if (!button) return;
+            const input = field(button.closest('.inventory-row'), 'StockQuantity');
+            input.value = +(+input.value + +button.dataset.add).toFixed(2);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
         container.addEventListener('input', e => showTotal(e.target.closest('.inventory-row')));
-        setupRows('inventory-items', '.inventory-row', 'add-row', row => field(row, 'ProductId').value = '');
+        setupRows('inventory-items', '.inventory-row', 'add-row', row => { field(row, 'ProductId').value = ''; row.dataset.stock = ''; });
         container.querySelectorAll('.inventory-row').forEach(row => { if (field(row, 'StockQuantity').value === '0') field(row, 'StockQuantity').value = ''; if (!field(row, 'CostPrice').value) loadProduct(row); });
     });
 </script>

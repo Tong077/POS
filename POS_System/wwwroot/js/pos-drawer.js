@@ -76,7 +76,7 @@
         setupFields(body);
         changed = false;
         body.scrollTop = 0;
-        const first = body.querySelector('input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([readonly]), select, textarea');
+        const first = [...body.querySelectorAll('input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([readonly]), select, textarea')].find(f => f.offsetParent);
         (first || drawer).focus();
     }
 

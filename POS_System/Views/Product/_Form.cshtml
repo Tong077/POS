@@ -1,30 +1,17 @@
 @model POS_System.Models.Product
 @inject POS_System.Service.IImageRepository Image
-@* Used by Create and Edit *@
-<div class="form-row">
-    <div class="form-group col-md-6">
+@* Used by Create and Edit. Every data-step is one step of the form (setupSteps in wwwroot/js/pos-ui.js) *@
+<div class="form-row" data-step="Scan and name">
+    <div class="form-group col-12">
+        <label asp-for="Barcode">Barcode</label>
+        <input type="text" class="form-control" asp-for="Barcode" maxlength="64" placeholder="Click here and scan" autocomplete="off" onkeydown="if (event.key === 'Enter') { event.preventDefault(); document.getElementById('ProductName').focus(); }" />
+        <span asp-validation-for="Barcode" class="text-danger"></span>
+        <small class="form-text">Scan the pack. Leave it empty if there is no barcode.</small>
+    </div>
+    <div class="form-group col-12">
         <label asp-for="ProductName">Product name <span class="required-star" style="color:red">*</span></label>
         <input type="text" class="form-control" asp-for="ProductName" required />
         <span asp-validation-for="ProductName" class="text-danger"></span>
-    </div>
-    <div class="form-group col-md-6">
-        <label asp-for="Barcode">Barcode</label>
-        <input type="text" class="form-control" asp-for="Barcode" maxlength="64" placeholder="Click here and scan" autocomplete="off" onkeydown="if (event.key === 'Enter') event.preventDefault()" />
-        <span asp-validation-for="Barcode" class="text-danger"></span>
-    </div>
-    <div class="form-group col-md-6">
-        <label asp-for="Price">Selling price <span class="required-star" style="color:red">*</span></label>
-        <input type="number" step="0.01" min="0" class="form-control" asp-for="Price" required />
-        <span asp-validation-for="Price" class="text-danger"></span>
-        <small id="earnText" class="form-text"></small>
-    </div>
-    <div class="form-group col-md-6">
-        <label asp-for="Currency">Currency</label>
-        <select asp-for="Currency" class="form-control">
-            <option value="USD">USD ($)</option>
-            <option value="KHR">KHR (៛)</option>
-        </select>
-        <span asp-validation-for="Currency" class="text-danger"></span>
     </div>
     <div class="form-group col-md-6">
         <label asp-for="CategoryId">Category</label>
@@ -34,7 +21,37 @@
         <label asp-for="SupplierId">Supplier</label>
         <select asp-for="SupplierId" asp-items="@ViewBag.Supplier" class="form-control"><option value="">No supplier</option></select>
     </div>
-    <div class="form-group col-md-6">
+</div>
+<div class="form-row" data-step="Price">
+    <div class="form-group col-7">
+        <label asp-for="Price">Selling price <span class="required-star" style="color:red">*</span></label>
+        <input type="number" step="0.01" min="0" class="form-control big-input" asp-for="Price" required />
+        <span asp-validation-for="Price" class="text-danger"></span>
+    </div>
+    <div class="form-group col-5">
+        <label asp-for="Currency">Currency</label>
+        <select asp-for="Currency" class="form-control big-input">
+            <option value="USD">USD ($)</option>
+            <option value="KHR">KHR (៛)</option>
+        </select>
+        <span asp-validation-for="Currency" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <div id="earnText" class="earn" role="status"></div>
+        <div id="priceTip" class="price-tip" hidden><span></span><button type="button" class="btn btn-dark"></button></div>
+    </div>
+</div>
+<div class="form-row" data-step="Picture and save">
+    <div class="col-12">
+        <p class="form-help">A picture helps staff find the product faster. You can also do this later.</p>
+        <div class="sell-preview">
+            <img id="productPreview" class="image-preview" src="@Image.GetUrl(Model.Image, "products")" alt="" hidden="@string.IsNullOrEmpty(Model.Image)" />
+            <strong id="previewName"></strong>
+            <span id="previewPrice"></span>
+            <small>This is how it looks on the Sell screen</small>
+        </div>
+    </div>
+    <div class="form-group col-12">
         <label for="file">Picture (JPG, PNG, GIF, WEBP, max 5MB)</label>
         <div class="custom-file">
             <input type="file" class="custom-file-input" id="file" name="file" accept="image/*" data-preview="productPreview">
@@ -43,20 +60,19 @@
         <span asp-validation-for="Image" class="text-danger"></span>
         <input type="hidden" name="libraryImage" id="libraryImage" />
         <button type="button" class="btn btn-sm btn-light mt-2" data-library="@Url.Action("GetProductImages", "Image")" data-target-input="libraryImage" data-preview="productPreview"><i class="icon-picture mr-2"></i>Choose from pictures</button>
-        <img id="productPreview" class="image-preview" src="@Image.GetUrl(Model.Image, "products")" alt="Product picture" hidden="@string.IsNullOrEmpty(Model.Image)" />
         @if (!string.IsNullOrEmpty(Model.Image))
         {
             <div class="custom-control custom-checkbox mt-2"><input type="checkbox" class="custom-control-input" id="removeImage" name="removeImage" value="true" /><label class="custom-control-label" for="removeImage">Remove this picture</label></div>
         }
     </div>
-    <div class="form-group col-md-6">
+    <div class="form-group col-12">
         <label asp-for="Description">Description</label>
         <input type="text" class="form-control" asp-for="Description" />
     </div>
     <div class="form-group col-12">
         <div class="custom-control custom-checkbox">
             <input asp-for="IsActive" class="custom-control-input" />
-            <label asp-for="IsActive" class="custom-control-label">Show on POS</label>
+            <label asp-for="IsActive" class="custom-control-label">Show on the Sell screen</label>
         </div>
     </div>
 </div>
@@ -74,7 +90,7 @@
                 text.textContent = usd <= 0 ? '' : earn < 0
                     ? `You lose $${(-earn).toFixed(2)} on each one. The cost is $${cost.toFixed(2)}.`
                     : `You earn $${earn.toFixed(2)} on each one (${Math.round(earn / usd * 100)}%). The cost is $${cost.toFixed(2)}.`;
-                text.style.color = earn < 0 ? 'var(--pos-red)' : 'var(--pos-green)';
+                text.classList.toggle('bad', earn < 0);
             };
             price.addEventListener('input', update);
             currency.addEventListener('change', update);
@@ -82,3 +98,27 @@
         });
     </script>
 }
+<script>
+    // The Sell screen preview, and a rounder price that is easier to give change for
+    onPageReady(function () {
+        const el = id => document.getElementById(id);
+        const price = el('Price'), currency = el('Currency'), name = el('ProductName'), tip = el('priceTip');
+        const show = n => currency.value === 'KHR' ? n.toLocaleString('en-US') + ' ៛' : '$' + n.toFixed(2);
+        const update = function () {
+            const now = +price.value || 0, step = currency.value === 'KHR' ? 500 : 0.25;
+            const better = Math.ceil(now / step - 1e-9) * step;
+            el('previewName').textContent = name.value || 'Product name';
+            el('previewPrice').textContent = show(now);
+            tip.hidden = !(now > 0 && better > now && better <= now * 1.15);
+            tip.firstElementChild.textContent = show(better) + ' is easier to give change for.';
+            tip.lastElementChild.textContent = 'Use ' + show(better);
+            tip.lastElementChild.onclick = function () {
+                price.value = currency.value === 'KHR' ? better : better.toFixed(2);
+                price.dispatchEvent(new Event('input', { bubbles: true }));
+                price.focus();
+            };
+        };
+        [price, currency, name].forEach(i => i.addEventListener('input', update));
+        update();
+    });
+</script>

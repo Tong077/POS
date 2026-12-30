@@ -1,36 +1,16 @@
-// The frame around every page: side menu, search window and the loading line at the top.
+// The frame around every page: the More menu, search window and the loading line at the top.
 (function () {
-    const body = document.body, wrapper = document.getElementById('main-wrapper');
+    const body = document.body;
 
-    // ---- Side menu. Big screen: with names, can be made small. Phone and tablet: hidden until it is opened
-    const big = () => innerWidth >= 992;
-    const sellPage = !!document.getElementById('productGrid');
-    function setMenu() {
-        body.setAttribute('data-sidebar-style', big() ? 'full' : 'overlay');
-        // The selling page needs space for the products
-        const small = sellPage && innerWidth < 1400 ? true : localStorage.getItem('menu') === 'small';
-        wrapper.classList.toggle('menu-toggle', big() && small);
+    // ---- More menu: all pages as big buttons
+    const menu = document.getElementById('moreMenu');
+    if (menu) {
+        document.querySelectorAll('[data-open-menu]').forEach(b => b.addEventListener('click', () => menu.showModal()));
+        menu.querySelector('[data-close-menu]').addEventListener('click', () => menu.close());
+        menu.addEventListener('click', e => { if (e.target === menu) menu.close(); }); // click outside closes it
+        const path = location.pathname.toLowerCase().replace(/\/index$/, '');
+        menu.querySelectorAll('a').forEach(a => { if (a.pathname.toLowerCase() === path) a.setAttribute('aria-current', 'page'); });
     }
-    let wasBig = big();
-    setMenu();
-    setTimeout(() => body.classList.add('menu-ready'), 300); // no sliding while the page opens
-    addEventListener('resize', () => { if (big() !== wasBig) { wasBig = big(); setMenu(); } });
-    document.querySelector('.nav-control').addEventListener('click', function () { // the template opens and closes it
-        if (big() && !sellPage) localStorage.setItem('menu', wrapper.classList.contains('menu-toggle') ? 'small' : 'full');
-    });
-    document.getElementById('openMenu')?.addEventListener('click', e => { e.stopPropagation(); wrapper.classList.toggle('menu-toggle'); });
-    document.addEventListener('click', function (e) { // click outside closes it
-        if (!big() && wrapper.classList.contains('menu-toggle') && !e.target.closest('.nk-sidebar, .nav-control')) wrapper.classList.remove('menu-toggle');
-    });
-    // The template marks the menu item of this page when the page is ready. Scroll the menu to show it
-    $(function () {
-        const nav = document.querySelector('.nk-nav-scroll'), active = nav && nav.querySelector('#menu li.active > a');
-        if (!active) return;
-        const item = active.getBoundingClientRect(), box = nav.getBoundingClientRect();
-        if (item.bottom > box.bottom) nav.scrollTop += item.top - box.top - box.height / 2;
-    });
-    // Names for the small menu
-    document.querySelectorAll('#menu a').forEach(a => a.title = a.textContent.trim());
 
     // ---- Search window
     const dialog = document.getElementById('searchDialog');
@@ -60,7 +40,7 @@
             }
         }
         function open() {
-            if (dialog.open || document.querySelector('.modal.show') || body.classList.contains('drawer-open')) return;
+            if (dialog.open || (menu && menu.open) || document.querySelector('.modal.show') || body.classList.contains('drawer-open')) return;
             input.value = '';
             dialog.showModal();
             input.focus();

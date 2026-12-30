@@ -26,6 +26,7 @@ namespace POS_System.Controllers
             ViewBag.TodayRevenue = revenue;
             ViewBag.CustomerCount = (await _customer.GetAll()).Count();
             ViewBag.Reorder = await _inventory.GetReorderSuggestionsAsync();
+            ViewBag.Week = await _smart.GetWeekAsync();
             ViewBag.Tips = await _smart.GetTipsAsync();
             ViewBag.Forecast = await _smart.GetForecastAsync();
             ViewBag.Steps = await _smart.GetSetupStepsAsync(User.IsInRole("Admin"));

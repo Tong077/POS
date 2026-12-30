@@ -7,6 +7,7 @@
         <h4 class="card-title">Add Supplier</h4>
         <div class="basic-form">
             <form asp-action="Store" asp-controller="Supllier" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
                 <div id="supplierContainer">
                     @for (int i = 0; i < Math.Max(1, Model?.Count ?? 0); i++)
                     {

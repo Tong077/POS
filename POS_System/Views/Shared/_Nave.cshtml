@@ -1,3 +1,4 @@
+@* Top bar: shop name, big menu buttons, search, bell and account. On phones the menu is _BottomNav *@
 @inject POS_System.Service.IImageRepository Image
 @inject POS_System.Service.ISettingRepository Setting
 @inject POS_System.Service.ICurrencyRepository Currency
@@ -5,80 +6,61 @@
     var user = await Me.GetAsync();
     var name = user?.DisplayUsername ?? user?.Email ?? "User";
     var canView = await Me.CanAsync("View");
+    var canSell = await Me.CanAsync("Create");
     decimal? rate = null;
     try { if (canView) { rate = await Currency.GetKhrPerUsdAsync(DateTime.Now); } }
     catch (InvalidOperationException) { } // no exchange rate yet
+
+    var controller = $"{ViewContext.RouteData.Values["controller"]}".ToLower();
+    var onSell = controller == "pos" && $"{ViewContext.RouteData.Values["action"]}".ToLower() == "pos";
+    var here = onSell ? "sell" : controller switch { "home" => "home", "product" or "category" or "supllier" => "products", "inventory" => "stock", "pos" => "sales", _ => "more" };
+    string? Now(string item) => item == here ? "page" : null;
 }
-<div class="nav-header">
-    <div class="brand-logo">
-        <a asp-controller="Home" asp-action="Index">
-            @if (Setting.Get().Logo is string logo) { <img src="@Image.GetUrl(logo, "shop")" alt="" /> }
-            else { <i class="fa-solid fa-store"></i> }
-            <span class="brand-name">@Setting.Get().ShopName</span>
-        </a>
-    </div>
-</div>
+<header class="top-bar">
+    <a asp-controller="Home" asp-action="Index" class="brand">
+        @if (Setting.Get().Logo is string logo) { <img src="@Image.GetUrl(logo, "shop")" alt="" /> }
+        <span>@Setting.Get().ShopName</span>
+    </a>
 
-<div class="header">
-    <div class="header-content clearfix">
-        <div class="nav-control">
-            <div class="hamburger" role="button" tabindex="0" aria-label="Open or close the menu">
-                <span class="toggle-icon"><i class="fa-solid fa-bars"></i></span>
-            </div>
-        </div>
+    @if (canView)
+    {
+        <nav class="top-nav" aria-label="Main menu">
+            <a asp-controller="Home" asp-action="Index" aria-current="@Now("home")"><i class="icon-home"></i>Home</a>
+            @if (canSell) { <a asp-controller="Pos" asp-action="pos" aria-current="@Now("sell")"><i class="icon-basket-loaded"></i>Sell</a> }
+            <a asp-controller="Product" asp-action="Index" aria-current="@Now("products")"><i class="icon-tag"></i>Products</a>
+            <a asp-controller="Inventory" asp-action="Index" aria-current="@Now("stock")"><i class="icon-layers"></i>Stock</a>
+            <a asp-controller="Pos" asp-action="Index" aria-current="@Now("sales")"><i class="icon-docs"></i>Sales</a>
+            <button type="button" data-open-menu aria-haspopup="dialog" aria-current="@Now("more")"><i class="icon-menu"></i>More</button>
+        </nav>
+    }
 
+    <div class="top-tools">
+        @if (rate != null)
+        {
+            <a asp-controller="Currency" asp-action="Index" class="top-rate" title="Exchange rate today">$1 = @rate.Value.ToString("N0") ៛</a>
+        }
         @if (canView)
         {
-            <button type="button" class="top-search" data-open-search>
-                <i class="fa-solid fa-magnifying-glass"></i><span>Search the shop</span><kbd>Ctrl K</kbd>
-            </button>
+            <button type="button" class="tool" data-open-search aria-label="Search the shop" title="Search the shop (Ctrl K)"><i class="icon-magnifier"></i></button>
+            <div class="dropdown">
+                <button type="button" class="tool" data-toggle="dropdown" aria-expanded="false" aria-label="Products to reorder">
+                    <i class="icon-bell"></i><span class="count" id="notificationCount"></span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-right top-menu">
+                    <strong>Products to reorder</strong>
+                    <ul id="notificationList" data-url="@Url.Action("GetLowStockNotifications", "Inventory")" data-reorder-url="@Url.Action("Reorder", "Inventory")"></ul>
+                </div>
+            </div>
         }
-
-        <div class="header-right">
-            <ul class="clearfix">
-                @if (rate != null)
-                {
-                    <li class="icons top-rate"><a asp-controller="Currency" asp-action="Index" title="Exchange rate today">$1 = @rate.Value.ToString("N0") ៛</a></li>
-                }
-                @if (await Me.CanAsync("Create"))
-                {
-                    <li class="icons top-sale"><a asp-controller="Pos" asp-action="pos" class="btn btn-primary"><i class="fa-solid fa-cart-shopping mr-2"></i>New sale</a></li>
-                }
-                <li class="icons dropdown">
-                    <a href="javascript:void(0)" data-toggle="dropdown" aria-expanded="false" aria-label="Low stock">
-                        <i class="fa-regular fa-bell"></i>
-                        <span class="badge badge-pill badge-danger" id="notificationCount"></span>
-                    </a>
-                    <div class="drop-down animated fadeIn dropdown-menu dropdown-notfication">
-                        <div class="dropdown-content-heading">
-                            <span>Products to reorder</span>
-                        </div>
-                        <div class="dropdown-content-body">
-                            <ul id="notificationList" data-url="@Url.Action("GetLowStockNotifications", "Inventory")" data-reorder-url="@Url.Action("Reorder", "Inventory")"></ul>
-                        </div>
-                    </div>
-                </li>
-                <li class="icons dropdown">
-                    <div class="user-img c-pointer position-relative" data-toggle="dropdown" role="button" tabindex="0" aria-label="My account">
-                        <partial name="_Avatar" model="(user?.ImagePath, name, string.Empty)" />
-                    </div>
-                    <div class="drop-down dropdown-profile animated fadeIn dropdown-menu">
-                        <div class="dropdown-content-body">
-                            <ul>
-                                <li><strong>@name</strong></li>
-                                <li>
-                                    <a asp-controller="Account" asp-action="Profile" asp-route-id="@user?.Id"><i class="fa-regular fa-user"></i> <span>Profile</span></a>
-                                </li>
-                                <li>
-                                    <form asp-action="Logout" asp-controller="Account" method="post">
-                                        <button type="submit" class="btn btn-link p-0" style="color: inherit;"><i class="fa-solid fa-right-from-bracket"></i> <span>Logout</span></button>
-                                    </form>
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                </li>
-            </ul>
+        <div class="dropdown">
+            <button type="button" class="tool account" data-toggle="dropdown" aria-expanded="false" aria-label="My account">
+                <partial name="_Avatar" model="(user?.ImagePath, name, string.Empty)" />
+            </button>
+            <div class="dropdown-menu dropdown-menu-right top-menu small-menu">
+                <strong>@name</strong>
+                <a asp-controller="Account" asp-action="Profile" asp-route-id="@user?.Id"><i class="icon-user"></i>My profile</a>
+                <form asp-action="Logout" asp-controller="Account" method="post"><button type="submit"><i class="icon-logout"></i>Log out</button></form>
+            </div>
         </div>
     </div>
-</div>
+</header>

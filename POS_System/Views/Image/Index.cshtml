@@ -3,23 +3,23 @@
     ViewData["Title"] = "Pictures";
     var unused = Model.Count(i => i.UsedBy == null);
 }
+<div class="table-head"><h4 class="page-title">Pictures</h4></div>
 <div class="card"><div class="card-body">
-    <h4 class="card-title">Add pictures</h4>
-    <form asp-action="Upload" method="post" enctype="multipart/form-data" class="d-flex flex-wrap" style="gap: 10px;">
-        <div class="custom-file" style="max-width: 420px;">
+    <form asp-action="Upload" method="post" enctype="multipart/form-data">
+        <div class="custom-file drop-zone">
             <input type="file" class="custom-file-input" id="files" name="files" accept="image/*" multiple required />
-            <label class="custom-file-label" for="files">Choose pictures</label>
+            <label for="files">Choose pictures, or drop them here</label>
         </div>
-        <button type="submit" class="btn btn-primary">Upload</button>
+        <button type="submit" class="btn btn-go">Upload</button>
     </form>
-    <small class="text-muted">JPG, PNG, GIF or WEBP, max 5MB each, 20 at one time. You can choose them later in the product form.</small>
+    <small class="text-muted d-block mt-3">JPG, PNG, GIF or WEBP, max 5MB each, 20 at one time. You can choose them later in the product form.</small>
 </div></div>
 <div class="card"><div class="card-body">
-    <div class="d-flex justify-content-between align-items-center flex-wrap mb-3" style="gap: 10px;">
-        <h4 class="card-title mb-0">All pictures <span class="tag">@Model.Count</span></h4>
+    <div class="table-head">
+        <h4 class="card-title">All pictures <span class="tag">@Model.Count</span></h4>
         @if (Model.Count > 0)
         {
-            <div class="d-flex flex-wrap" style="gap: 8px;">
+            <div class="table-buttons">
                 <button type="button" class="btn btn-light" id="showUnused" aria-pressed="false">Show only not used (@unused)</button>
                 <button type="button" class="btn btn-light" id="selectAll">Select all not used</button>
                 <button type="button" class="btn btn-danger" id="askDelete" data-toggle="modal" data-target="#deleteModal" disabled>Delete selected</button>

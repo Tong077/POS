@@ -267,3 +267,9 @@ D:\Asp_net\POS_System\POS_System\bin\Debug\net8.0\X.PagedList.dll
 D:\Asp_net\POS_System\POS_System\bin\Debug\net8.0\X.PagedList.Mvc.Core.dll
 D:\Asp_net\POS_System\POS_System\obj\Debug\net8.0\POS_System.MvcApplicationPartsAssemblyInfo.cs
 D:\Asp_net\POS_System\POS_System\bin\Debug\net8.0\Rotativa.AspNetCore.dll
+D:\Asp_net\POS_System\POS_System\obj\Debug\net8.0\swae.build.ex.cache
+D:\Asp_net\POS_System\POS_System\bin\Debug\net8.0\kh.gov.nbc.bakong_khqr.dll
+D:\Asp_net\POS_System\POS_System\bin\Debug\net8.0\Microsoft.Win32.SystemEvents.dll
+D:\Asp_net\POS_System\POS_System\bin\Debug\net8.0\QRCoder.dll
+D:\Asp_net\POS_System\POS_System\bin\Debug\net8.0\System.Drawing.Common.dll
+D:\Asp_net\POS_System\POS_System\bin\Debug\net8.0\runtimes\win\lib\net8.0\Microsoft.Win32.SystemEvents.dll
