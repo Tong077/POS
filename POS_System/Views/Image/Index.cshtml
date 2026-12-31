@@ -5,16 +5,22 @@
 }
 <div class="table-head"><h4 class="page-title">Pictures</h4></div>
 <div class="card"><div class="card-body">
-    <form asp-action="Upload" method="post" enctype="multipart/form-data">
+    <form asp-action="Upload" method="post" enctype="multipart/form-data" id="uploadForm" data-one="@Url.Action("UploadOne")">
         <div class="custom-file drop-zone">
             <input type="file" class="custom-file-input" id="files" name="files" accept="image/*" multiple required />
             <label for="files">Choose pictures, or drop them here</label>
         </div>
-        <button type="submit" class="btn btn-go">Upload</button>
+        <div class="upload-list" id="uploadList"></div>
+        <div class="upload-bar" id="uploadBar" hidden><i></i></div>
+        <div class="upload-foot">
+            <button type="submit" class="btn btn-go" id="uploadButton">Upload</button>
+            <button type="button" class="btn btn-light" id="uploadClear" hidden>Clear</button>
+            <span id="uploadText" role="status"></span>
+        </div>
     </form>
-    <small class="text-muted d-block mt-3">JPG, PNG, GIF or WEBP, max 5MB each, 20 at one time. You can choose them later in the product form.</small>
+    <small class="text-muted d-block mt-3">One picture or many together. JPG, PNG, GIF or WEBP, max 5MB each. You can choose them later in the product form.</small>
 </div></div>
-<div class="card"><div class="card-body">
+<div class="card" id="allPictures"><div class="card-body">
     <div class="table-head">
         <h4 class="card-title">All pictures <span class="tag">@Model.Count</span></h4>
         @if (Model.Count > 0)
@@ -57,27 +63,5 @@
     </div></div>
 </div>
 @section Scripts {
-    <script>
-        (function () {
-            const boxes = [...document.querySelectorAll('input[name="selected"]')], button = document.getElementById('askDelete');
-            if (!button) return;
-            const update = () => {
-                const count = boxes.filter(b => b.checked).length;
-                button.disabled = count === 0;
-                document.getElementById('deleteCount').textContent = count;
-            };
-            document.getElementById('removeForm').addEventListener('change', update);
-            document.getElementById('selectAll').addEventListener('click', () => {
-                const all = boxes.every(b => b.checked);
-                boxes.forEach(b => b.checked = !all);
-                update();
-            });
-            document.getElementById('showUnused').addEventListener('click', function () {
-                const on = document.querySelector('.picture-grid').classList.toggle('only-unused');
-                this.setAttribute('aria-pressed', on);
-                this.classList.toggle('active', on);
-            });
-            update();
-        })();
-    </script>
+    <script src="~/js/pos-pictures.js" asp-append-version="true"></script>
 }

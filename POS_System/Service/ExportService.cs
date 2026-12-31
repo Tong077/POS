@@ -20,6 +20,7 @@ namespace POS_System.Service
             "suppliers" => await Suppliers(),
             "inventory" => await Inventory(),
             "sales" => await Sales(),
+            "expenses" => await Expenses(),
             _ => null
         };
 
@@ -41,11 +42,16 @@ namespace POS_System.Service
             ("Product", i => i.Product?.ProductName), ("In stock", i => i.StockQuantity), ("Cost each", i => i.CostPrice), ("Total cost", i => i.TotalCost),
             ("Currency", i => i.Currency), ("Last change", i => i.LastUpdated));
 
+        private async Task<byte[]> Expenses() => ExcelHelper.Create(
+            await _context.Expenses.AsNoTracking().OrderByDescending(e => e.Date).ToListAsync(),
+            ("Date", e => e.Date), ("Paid for", e => e.Type), ("Amount", e => e.Amount), ("Currency", e => e.Currency), ("Note", e => e.Note),
+            ("From the cash drawer", e => e.CashShiftId != null ? "Yes" : "No"), ("Written by", e => e.CashierName));
+
         private async Task<byte[]> Sales() => ExcelHelper.Create(
             await _context.sales.AsNoTracking().Include(s => s.Customer).Include(s => s.ApplicationUser)
                 .Include(s => s.SaleDetails!).ThenInclude(d => d.Product).AsSplitQuery().OrderByDescending(s => s.SaleID).ToListAsync(),
             ("Receipt", s => s.SaleID), ("Date", s => s.SaleDate), ("Customer", s => s.Customer?.CustomerName ?? "Walk-in"), ("Cashier", s => s.ApplicationUser?.DisplayUsername),
-            ("Items", s => string.Join(", ", s.SaleDetails!.Select(d => $"{d.Product?.ProductName} x{d.Quantity:0.##}"))), ("Payment", s => s.PaymentMethod),
-            ("Total", s => s.TotalAmount), ("Currency", s => s.Currency), ("Status", s => s.Status));
+            ("Items", s => string.Join(", ", s.SaleDetails!.Select(d => $"{d.Product?.ProductName} x{d.Quantity:0.##}"))), ("Payment", s => POS_System.Models.PaymentMethod.Name(s.PaymentMethod)),
+            ("Total", s => s.TotalAmount), ("Refunded", s => s.RefundedAmount), ("Still to pay", s => s.Debt), ("Currency", s => s.Currency), ("Status", s => s.Status));
     }
 }

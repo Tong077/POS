@@ -12,6 +12,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/png" href="~/quixlab-bootstrap-main/theme/images/favicon.png">
+    <partial name="_Language" />
     <title>Receipt #@Model.SaleID</title>
     <style>
         body { font-family: "Segoe UI", "Khmer UI", "Leelawadee UI", sans-serif; font-size: 13px; color: #000; background: #eff5f0; margin: 0; padding: 20px; }
@@ -33,20 +34,22 @@
     <div class="paper">
         <div class="center">
             @if (shop.Logo != null) { <img src="@Image.GetUrl(shop.Logo, "shop")" alt="" class="logo" /> }
-            <h2>@shop.ShopName</h2>
+            <h2 translate="no">@shop.ShopName</h2>
             @if (!string.IsNullOrEmpty(shop.Address)) { <div>@shop.Address</div> }
             @if (!string.IsNullOrEmpty(shop.Phone)) { <div>Tel: @shop.Phone</div> }
         </div>
         <div class="line"></div>
         <div class="row"><span>Receipt #@Model.SaleID</span><span>@Model.SaleDate.ToString("dd/MM/yyyy HH:mm")</span></div>
-        <div class="row"><span>Cashier</span><span>@Model.ApplicationUser?.DisplayUsername</span></div>
-        @if (Model.Customer != null) { <div class="row"><span>Customer</span><span>@Model.Customer.CustomerName</span></div> }
+        <div class="row"><span>Cashier</span><span translate="no">@Model.ApplicationUser?.DisplayUsername</span></div>
+        @if (Model.Customer != null) { <div class="row"><span>Customer</span><span translate="no">@Model.Customer.CustomerName</span></div> }
         @if (Model.Status == POS_System.Models.SaleStatus.Refunded) { <div class="void">REFUNDED @Model.RefundedAt?.ToString("dd/MM/yyyy")</div> }
+        else if (Model.RefundedAt != null) { <div class="void">SOME ITEMS REFUNDED</div> }
         <div class="line"></div>
         @foreach (var item in Model.SaleDetails!)
         {
-            <div>@item.Product?.ProductName</div>
+            <div translate="no">@item.Product?.ProductName</div>
             <div class="row"><span>@item.Quantity?.ToString("0.##") x @Money(item.Price)</span><span>@Money(item.TotalAmount)</span></div>
+            @if (item.RefundedQuantity > 0) { <div class="row"><span>Refunded</span><span>x@(item.RefundedQuantity.ToString("0.##"))</span></div> }
         }
         <div class="line"></div>
         @if (Model.DiscountAmount > 0 || Model.PointsDiscount > 0 || Model.TaxAmount > 0) { <div class="row"><span>Subtotal</span><span>@Money(Model.SubTotal)</span></div> }
@@ -59,12 +62,14 @@
             <div class="row"><span>$1 = @Model.ExchangeRate.ToString("N0") ៛</span><span>@MoneyHelper.Format(MoneyHelper.Convert(Model.TotalAmount ?? 0, Model.Currency, otherCurrency, Model.ExchangeRate), otherCurrency)</span></div>
         }
         <div class="line"></div>
-        <div class="row"><span>Paid by</span><span>@Model.PaymentMethod</span></div>
-        @if (Model.PaymentMethod == "Cash")
+        @if (Model.RefundedAmount > 0) { <div class="row"><span>Refunded</span><span>-@Money(Model.RefundedAmount)</span></div> }
+        <div class="row"><span>Paid by</span><span>@POS_System.Models.PaymentMethod.Name(Model.PaymentMethod)</span></div>
+        @if (Model.PaymentMethod is "Cash" or "Debt")
         {
             @if (Model.PaidUSD > 0) { <div class="row"><span>Cash $</span><span>@MoneyHelper.Format(Model.PaidUSD, "USD")</span></div> }
             @if (Model.PaidKHR > 0) { <div class="row"><span>Cash ៛</span><span>@MoneyHelper.Format(Model.PaidKHR, "KHR")</span></div> }
-            <div class="row"><span>Change</span><span>@Money(Model.ChangeAmount)</span></div>
+            @if (Model.PaymentMethod == "Cash") { <div class="row"><span>Your change</span><span>@Money(Model.ChangeAmount)</span></div> }
+            else { <div class="row total"><span>STILL TO PAY</span><span>@Money(Model.Debt)</span></div> }
         }
         <div class="line"></div>
         @if (shop.PointsOn && Model.Customer != null)

@@ -14,7 +14,9 @@
                 <a asp-controller="Pos" asp-action="pos" class="tint-3"><i class="icon-basket-loaded"></i>Sell</a>
             }
             <a asp-controller="Pos" asp-action="Index" class="tint-3"><i class="icon-docs"></i>Sales</a>
+            @if (User.IsInRole("Admin")) { <a asp-controller="Report" asp-action="Index" class="tint-3"><i class="icon-chart"></i>Sales report</a> }
             @if (canCreate) { <a asp-controller="Shift" asp-action="Index" class="tint-3"><i class="icon-wallet"></i>Cash drawer</a> }
+            @if (canCreate) { <a asp-controller="Expense" asp-action="Index" class="tint-3"><i class="icon-calculator"></i>Expenses</a> }
             <a asp-controller="Customer" asp-action="Index" class="tint-3"><i class="icon-people"></i>Customers</a>
         </div>
         <h5>Products and stock</h5>
@@ -34,6 +36,7 @@
                 <a asp-controller="Setting" asp-action="Index" class="tint-2"><i class="icon-settings"></i>Shop Settings</a>
                 <a asp-controller="Image" asp-action="Index" class="tint-2"><i class="icon-picture"></i>Pictures</a>
                 <a asp-controller="Account" asp-action="Index" class="tint-2"><i class="icon-user"></i>Users</a>
+                <a asp-controller="Activity" asp-action="Index" class="tint-2"><i class="icon-clock"></i>Activity log</a>
                 <a asp-controller="Roles" asp-action="Index" class="tint-2"><i class="icon-badge"></i>Roles</a>
                 <a asp-controller="ApplyPermission" asp-action="Index" class="tint-2"><i class="icon-key"></i>User Permissions</a>
                 <a asp-controller="Permission" asp-action="Index" class="tint-2"><i class="icon-shield"></i>Permission Names</a>

@@ -1,0 +1,3 @@
+@* The Khmer words are only sent when the user chose Khmer *@
+@if (Context.Request.Cookies["lang"] == "km") { <script src="~/js/lang-km.js" asp-append-version="true"></script> }
+<script src="~/js/pos-lang.js" asp-append-version="true"></script>

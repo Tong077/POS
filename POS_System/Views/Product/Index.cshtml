@@ -9,6 +9,7 @@
     var lowLevel = (decimal)ViewBag.LowLevel;
     var category = (int?)ViewBag.Category;
     var low = (bool)ViewBag.Low;
+    var more = (Dictionary<int, List<string>>)ViewBag.MoreImages;
     // Every category has its own color, the same as on the Sell screen
     string Tint(int? id) => categories.FindIndex(c => c.CategoryId == id) is var i && i >= 0 ? "tint-" + i % 4 : "tint-none";
 }
@@ -27,7 +28,7 @@
         <a href="@Url.Action("Index", new { low = true })" class="chip @(low ? "active" : "")">Running out</a>
         @foreach (var c in categories)
         {
-            <a href="@Url.Action("Index", new { category = c.CategoryId })" class="chip @(category == c.CategoryId ? "active" : "")">@c.CategoryName</a>
+            <a href="@Url.Action("Index", new { category = c.CategoryId })" class="chip @(category == c.CategoryId ? "active" : "")" translate="no">@c.CategoryName</a>
         }
     </nav>
 </div>
@@ -44,15 +45,22 @@
                 var isLow = (pro.StockQuantity ?? 0) <= lowLevel;
                 <article class="item-card">
                     <div class="item-top">
-                        @if (!string.IsNullOrEmpty(pro.Image)) { <img src="@Image.GetUrl(pro.Image, "products")" class="thumb" alt="" loading="lazy" /> }
+                        @if (!string.IsNullOrEmpty(pro.Image))
+                        {
+                            var urls = new[] { pro.Image }.Concat(more.GetValueOrDefault(pro.ProductId) ?? new()).Select(x => Image.GetUrl(x, "products")).ToList();
+                            <button type="button" class="thumb-button" data-gallery="@System.Text.Json.JsonSerializer.Serialize(urls)" data-title="@pro.ProductName" aria-label="See @(urls.Count == 1 ? "the picture" : urls.Count + " pictures") of @pro.ProductName">
+                                <img src="@urls[0]" class="thumb" alt="" loading="lazy" />
+                                @if (urls.Count > 1) { <b>+@(urls.Count - 1)</b> }
+                            </button>
+                        }
                         else { <span class="thumb @Tint(pro.Category?.CategoryId ?? pro.CategoryId)"><i class="fa-solid fa-box"></i></span> }
                         <div>
-                            <h5>@pro.ProductName</h5>
+                            <h5 translate="no">@pro.ProductName</h5>
                             <strong>@MoneyHelper.Format(pro.Price, pro.Currency)</strong>
                         </div>
                     </div>
                     <p class="item-info">
-                        @string.Join(" · ", new[] { pro.Category?.CategoryName, pro.Supplier?.SupplierName, pro.Barcode }.Where(x => !string.IsNullOrEmpty(x)))
+                        <span translate="no">@string.Join(" · ", new[] { pro.Category?.CategoryName, pro.Supplier?.SupplierName, pro.Barcode }.Where(x => !string.IsNullOrEmpty(x)))</span>
                         @if (!pro.IsActive) { <span class="tag">Hidden from Sell</span> }
                     </p>
                     <div class="item-stock @(isLow ? "low" : "")">

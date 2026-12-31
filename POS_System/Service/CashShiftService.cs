@@ -56,21 +56,25 @@ namespace POS_System.Service
             return (true, null, shift);
         }
 
-        // Opening cash + cash received - change given - cash refunds
+        // Opening cash + cash received + old debts paid in cash - change given - cash refunds - expenses
         private async Task FillExpectedAsync(CashShift shift)
         {
-            var cash = _context.sales.Where(s => s.PaymentMethod == "Cash");
-            var sold = cash.Where(s => s.CashShiftId == shift.CashShiftId);
-            var refunded = cash.Where(s => s.RefundShiftId == shift.CashShiftId);
+            var id = shift.CashShiftId;
+            // Pay later: the customer can already pay a part in cash
+            var sold = _context.sales.Where(s => s.CashShiftId == id && (s.PaymentMethod == "Cash" || s.PaymentMethod == PaymentMethod.Debt));
+            async Task<decimal> Other(string currency) =>
+                await _context.CustomerPayments.Where(p => p.CashShiftId == id && p.PaymentMethod == "Cash" && p.Currency == currency).SumAsync(p => p.Amount)
+                - await _context.SaleRefunds.Where(r => r.CashShiftId == id && r.Currency == currency).SumAsync(r => r.CashAmount)
+                - await _context.Expenses.Where(e => e.CashShiftId == id && e.Currency == currency).SumAsync(e => e.Amount);
 
             shift.ExpectedUSD = shift.OpeningUSD
                 + await sold.SumAsync(s => s.PaidUSD)
                 - await sold.Where(s => s.Currency == "USD").SumAsync(s => s.ChangeAmount)
-                - await refunded.Where(s => s.Currency == "USD").SumAsync(s => s.TotalAmount ?? 0);
+                + await Other("USD");
             shift.ExpectedKHR = shift.OpeningKHR
                 + await sold.SumAsync(s => s.PaidKHR)
                 - await sold.Where(s => s.Currency == "KHR").SumAsync(s => s.ChangeAmount)
-                - await refunded.Where(s => s.Currency == "KHR").SumAsync(s => s.TotalAmount ?? 0);
+                + await Other("KHR");
         }
     }
 }

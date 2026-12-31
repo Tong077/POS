@@ -22,10 +22,11 @@ namespace POS_System.Controllers
         private readonly ISmartRepository _smart;
         private readonly IKhqrRepository _khqr;
         private readonly ICurrentUserRepository _me;
+        private readonly IDebtRepository _debt;
 
         public PosController(ICustomerRepository customer, EntityConntext context, IPosRepository pos, ICurrencyRepository currency,
             ICashShiftRepository shift, ILogger<PosController> logger, ISettingRepository settings,
-            ISmartRepository smart, IKhqrRepository khqr, ICurrentUserRepository me)
+            ISmartRepository smart, IKhqrRepository khqr, ICurrentUserRepository me, IDebtRepository debt)
         {
             _customer = customer;
             _context = context;
@@ -37,10 +38,11 @@ namespace POS_System.Controllers
             _smart = smart;
             _khqr = khqr;
             _me = me;
+            _debt = debt;
         }
 
         // Sale history
-        // show = "today" or "refunded", from the buttons above the list
+        // show = "today", "refunded" or "debt", from the buttons above the list
         public async Task<IActionResult> Index(string? show)
         {
             ViewBag.Show = show;
@@ -75,6 +77,7 @@ namespace POS_System.Controllers
                 .Where(p => p.IsActive && p.Price != null)
                 .OrderBy(p => p.ProductName)
                 .ToListAsync();
+            ViewBag.Debts = await _debt.GetAllInUsdAsync();
             ViewBag.Settings = _settings;
             ViewBag.Pairs = await _smart.GetPairsAsync();
             ViewBag.HasShift = await _shift.GetOpenShiftAsync(_me.Id!) != null;
@@ -93,12 +96,15 @@ namespace POS_System.Controllers
             if (!success) return Json(new { success = false, message = error });
 
             var sale = await _pos.GetSaleWithDetailsAsync(saleId);
+            this.Log($"Sale #{saleId}: {MoneyHelper.Format(sale!.TotalAmount, sale.Currency)}, {PaymentMethod.Name(sale.PaymentMethod)}, {sale.Customer?.CustomerName ?? "walk-in customer"}."
+                + (sale.DiscountPercent > 0 ? $" Discount {sale.DiscountPercent:0.##}%." : "") + (sale.Debt > 0 ? $" Still to pay: {MoneyHelper.Format(sale.Debt, sale.Currency)}." : ""));
             return Json(new
             {
                 success = true,
                 saleId,
                 change = MoneyHelper.Format(sale!.ChangeAmount, sale.Currency),
                 hasChange = sale.ChangeAmount > 0,
+                debt = sale.Debt > 0 ? MoneyHelper.Format(sale.Debt, sale.Currency) : null,
                 pointsEarned = sale.PointsEarned,
                 points = sale.Customer?.Points,
                 receiptUrl = Url.Action("Receipt", new { id = saleId })
@@ -132,12 +138,45 @@ namespace POS_System.Controllers
 
         [HttpPost]
         [Authorize(Policy = "Delete")]
-        public async Task<IActionResult> Refund(int id, string? reason)
+        public async Task<IActionResult> Refund(RefundDTO dto)
         {
-            var (success, error) = await _pos.RefundSaleAsync(id, reason);
-            if (success) this.ToastSuccess($"Sale #{id} was refunded and the stock was returned.");
-            else this.ToastError(error!);
+            if (!ModelState.IsValid) { this.ToastError("Please check the numbers."); return RedirectToAction("Index"); }
+            var (error, refund) = await _pos.RefundAsync(dto);
+            if (error != null) { this.ToastError(error); return RedirectToAction("Index"); }
+
+            var amount = MoneyHelper.Format(refund!.Amount, refund.Currency);
+            var back = refund.Amount - refund.DebtAmount;
+            this.Log($"Refund of sale #{dto.Id}: {refund.Items}, {amount}. Reason: {refund.Reason}", important: true);
+            this.ToastSuccess(back > 0 ? $"Refund saved. Give back {MoneyHelper.Format(back, refund.Currency)}." : refund.DebtAmount > 0 ? $"Refund saved. The debt is {amount} smaller." : "Refund saved.");
             return RedirectToAction("Index");
+        }
+
+        // The items of a sale that can still be refunded, for the refund window
+        [HttpGet]
+        [Authorize(Policy = "Delete")]
+        public async Task<IActionResult> RefundInfo(int id)
+        {
+            var sale = await _pos.GetSaleWithDetailsAsync(id);
+            if (sale == null || sale.Status == SaleStatus.Refunded) return NotFound();
+            return Json(new
+            {
+                currency = sale.Currency, total = sale.TotalAmount ?? 0, refunded = sale.RefundedAmount, debt = sale.Debt, method = sale.PaymentMethod,
+                known = sale.SaleDetails!.Sum(d => d.RefundedQuantity),
+                full = sale.SaleDetails!.Sum(d => d.TotalAmount ?? 0),
+                lines = sale.SaleDetails!.Where(d => d.Quantity > d.RefundedQuantity).Select(d => new
+                {
+                    id = d.SaleDetailID, name = d.Product?.ProductName, left = d.Quantity - d.RefundedQuantity, value = (d.TotalAmount ?? 0) / d.Quantity
+                })
+            });
+        }
+
+        // The second screen that the customer looks at. It gets the cart from the Sell page (wwwroot/js/pos-screen.js)
+        [HttpGet]
+        [Authorize(Policy = "Create")]
+        public IActionResult Screen()
+        {
+            ViewBag.Settings = _settings;
+            return View("Screen");
         }
 
         [HttpPost]
@@ -159,6 +198,7 @@ namespace POS_System.Controllers
                     Address = customer.Address
                 };
                 await _customer.addnew(newCustomer);
+                this.Log($"Customer {newCustomer.CustomerName} added while selling.", area: "Customers");
                 return Json(new { success = true, customerId = newCustomer.CustomerId, customerName = newCustomer.CustomerName });
             }
             catch (Exception ex)

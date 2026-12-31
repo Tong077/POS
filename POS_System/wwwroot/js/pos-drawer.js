@@ -31,7 +31,7 @@
             const a = e.target.closest('a[href]');
             if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
             if (isFormLink(a)) { e.preventDefault(); open(a.href); }
-            else if (a.textContent.trim() === 'Cancel') { e.preventDefault(); close(); }
+            else if (a.dataset.cancel !== undefined || a.textContent.trim() === 'Cancel') { e.preventDefault(); close(); }
         });
     }
 

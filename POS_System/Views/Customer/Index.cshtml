@@ -5,33 +5,48 @@
     var create = await Me.CanAsync("Create");
     var edit = await Me.CanAsync("Update");
     var delete = await Me.CanAsync("Delete");
+    var debts = (Dictionary<int, decimal>)ViewBag.Debts;
+    var show = (string?)ViewBag.Show;
     var points = Setting.Get().PointsOn;
     var visits = (Dictionary<int, (int Count, DateTime Last)>)ViewBag.Visits;
 }
 <div class="table-head">
-    <h4 class="page-title">Customers</h4>
+    <div>
+        <h4 class="page-title">Customers</h4>
+        @if (debts.Count > 0) { <p class="page-help">@debts.Count customer(s) owe you @MoneyHelper.Format(debts.Values.Sum(), "USD")</p> }
+    </div>
     <div class="table-buttons">
         <partial name="_Export" model='"customers"' />
         @if (create) { <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add customer</a> }
     </div>
 </div>
-<div class="filters"><partial name="_TableSearch" model="Model" /></div>
+<div class="filters">
+    <partial name="_TableSearch" model="Model" />
+    @if (debts.Count > 0 || show == "debt")
+    {
+        <nav class="category-chips" aria-label="Show only">
+            <a href="@Url.Action("Index")" class="chip @(show != "debt" ? "active" : "")">All</a>
+            <a href="@Url.Action("Index", new { show = "debt" })" class="chip @(show == "debt" ? "active" : "")">Not paid yet</a>
+        </nav>
+    }
+</div>
 <div data-list>
     @if (Model.Count == 0)
     {
-        <div class="card"><partial name="_EmptyTable" model='("fa-users", "No customers yet. Add one, or add them on the Sell screen.")' /></div>
+        <div class="card"><partial name="_EmptyTable" model='("fa-users", show == "debt" ? "Great, nobody owes you money." : "No customers yet. Add one, or add them on the Sell screen.")' /></div>
     }
     else
     {
         <div class="item-cards">
             @foreach (var item in Model)
             {
+                var owes = debts.GetValueOrDefault(item.CustomerId);
                 var came = visits.TryGetValue(item.CustomerId, out var visit);
                 <article class="item-card">
                     <div class="item-top">
                         <span class="thumb round tint-@(item.CustomerId % 4)">@(string.IsNullOrEmpty(item.CustomerName) ? "?" : item.CustomerName[..1].ToUpper())</span>
                         <div>
-                            <h5>@item.CustomerName</h5>
+                            <h5 translate="no">@item.CustomerName</h5>
                             @if (!string.IsNullOrEmpty(item.Phone)) { <a class="item-phone" href="tel:@item.Phone">@item.Phone</a> }
                         </div>
                     </div>
@@ -40,6 +55,10 @@
                         <span>@(came ? $"Bought {visit.Count} time{(visit.Count == 1 ? "" : "s")}" : "No sales yet")</span>
                         <span>@(points ? $"{item.Points:N0} points" : came ? "Last: " + visit.Last.ToString("dd MMM") : "")</span>
                     </div>
+                    @if (owes > 0)
+                    {
+                        <a class="debt-line" asp-action="Details" asp-route-CustomerId="@item.CustomerId"><span>Owes @MoneyHelper.Format(owes, "USD")</span><b>Pay debt</b></a>
+                    }
                     <div class="item-buttons">
                         @if (edit) { <a class="btn btn-soft" asp-action="Edit" asp-route-CustomerId="@item.CustomerId" aria-label="Edit @item.CustomerName">Edit</a> }
                         @if (came) { <a class="btn btn-soft green" href="@Url.Action("Index", "Pos", new { q = item.CustomerName })" aria-label="Sales of @item.CustomerName">Sales</a> }

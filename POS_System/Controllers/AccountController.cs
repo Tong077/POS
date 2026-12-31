@@ -89,6 +89,7 @@ namespace POS_System.Controllers
             }
 
             await _userManager.AddToRoleAsync(user, role!.RoleName!);
+            this.Log($"User {user.DisplayUsername} added with the role {role.RoleName}.", userId: firstUser ? user.Id : null);
             if (firstUser)
             {
                 this.ToastSuccess("Your admin account is ready. Please log in.");
@@ -159,6 +160,7 @@ namespace POS_System.Controllers
             }
             if (!ModelState.IsValid) return await EditView(view, model);
 
+            var (oldName, oldEmail) = (user.DisplayUsername, user.Email);
             var oldImage = user.ImagePath;
             if (model.RemoveImage) user.ImagePath = null;
             if (!await SaveImage(user, model.Image)) return await EditView(view, model);
@@ -184,6 +186,8 @@ namespace POS_System.Controllers
 
             if (user.Id == _userManager.GetUserId(User)) await _signInManager.RefreshSignInAsync(user);
 
+            this.Log($"User {oldName} changed." + ActivityHelper.Changes(("Name", oldName, user.DisplayUsername), ("Email", oldEmail, user.Email),
+                ("Role", string.Join(", ", currentRoles), role?.RoleName ?? string.Join(", ", currentRoles))) + (user.ImagePath != oldImage ? " Picture changed." : ""));
             this.ToastSuccess("Changes were saved.");
             return view == "Profile" ? RedirectToAction("Profile", new { id = user.Id }) : RedirectToAction("Index");
         }
@@ -218,6 +222,7 @@ namespace POS_System.Controllers
                 if (result.Succeeded)
                 {
                     await _image.DeleteAsync(user.ImagePath, ImageFolder.Users);
+                    this.Log($"User {user.DisplayUsername} deleted.");
                     this.ToastSuccess("The user was deleted.");
                 }
                 else this.ToastError("The user was not deleted. Please try again.");
@@ -251,18 +256,22 @@ namespace POS_System.Controllers
                 return View(model);
             }
 
+            var wasLocked = await _userManager.IsLockedOutAsync(user); // more tries while locked are not written again
             var result = await _signInManager.PasswordSignInAsync(user, model.Password, isPersistent: false, lockoutOnFailure: true);
             if (result.IsLockedOut)
             {
+                if (!wasLocked) this.Log("5 wrong passwords. The login is locked for 10 minutes.", important: true, area: "Login", userId: user.Id);
                 this.ToastError("Too many wrong passwords. Please wait 10 minutes.");
                 return View(model);
             }
             if (!result.Succeeded)
             {
+                this.Log("Wrong password.", important: true, area: "Login", userId: user.Id);
                 this.ToastError("Invalid email or password.");
                 return View(model);
             }
 
+            this.Log("Logged in.", area: "Login", userId: user.Id);
             this.ToastSuccess($"Welcome back, {user.DisplayUsername ?? user.Email}!");
             return Url.IsLocalUrl(model.ReturnUrl) ? Redirect(model.ReturnUrl!) : RedirectToAction("Index", "Home");
         }
@@ -273,6 +282,7 @@ namespace POS_System.Controllers
         {
             await _signInManager.SignOutAsync();
             HttpContext.Session.Clear();
+            if (User.Identity?.IsAuthenticated == true) this.Log("Logged out.", area: "Login");
             this.ToastSuccess("You are logged out. See you soon!");
             return RedirectToAction("Login", "Account");
         }

@@ -9,8 +9,6 @@ namespace POS_System.Service
 {
     public class PosService : IPosRepository
     {
-        private static readonly string[] PaymentMethods = { "Cash", "KHQR", "Card" };
-
         private readonly EntityConntext _context;
         private readonly IInventoryRepository _inventory;
         private readonly ICurrencyRepository _currency;
@@ -115,7 +113,7 @@ namespace POS_System.Service
             var userId = CurrentUserId;
             Check(userId != null, "Please log in again.");
             Check(MoneyHelper.IsValidCurrency(dto.Currency), "Please select USD or KHR.");
-            Check(PaymentMethods.Contains(dto.PaymentMethod), "Please select a payment method.");
+            Check(PaymentMethod.All.Contains(dto.PaymentMethod), "Please select a payment method.");
             Check(dto.DiscountPercent is >= 0 and <= 100, "Discount must be between 0 and 100%.");
             Check(dto.PaidUSD >= 0 && dto.PaidKHR >= 0, "Paid amount cannot be negative.");
             Check(dto.UsePoints >= 0, "Points cannot be negative.");
@@ -180,12 +178,19 @@ namespace POS_System.Service
             if (Math.Abs(total - dto.ExpectedTotal) > (currency == "KHR" ? 2m : 0.02m))
                 throw new InvalidOperationException($"Prices were updated. The new total is {MoneyHelper.Format(total, currency)}. Please refresh the page.");
 
-            decimal paidUsd = dto.PaidUSD, paidKhr = dto.PaidKHR, change = 0;
+            decimal paidUsd = dto.PaidUSD, paidKhr = dto.PaidKHR, change = 0, debt = 0;
             if (dto.PaymentMethod == "Cash")
             {
                 var paid = MoneyHelper.Convert(paidUsd, "USD", currency, rate) + MoneyHelper.Convert(paidKhr, "KHR", currency, rate);
                 change = MoneyHelper.Round(paid - total, currency);
                 Check(change >= 0, $"Not enough money. Still need {MoneyHelper.Format(-change, currency)}.");
+            }
+            else if (dto.PaymentMethod == PaymentMethod.Debt)
+            {
+                // Pay later. They can pay a part now, in cash
+                Check(customer != null, "Please select the customer who will pay later.");
+                debt = MoneyHelper.Round(total - MoneyHelper.Convert(paidUsd, "USD", currency, rate) - MoneyHelper.Convert(paidKhr, "KHR", currency, rate), currency);
+                Check(debt > 0, "The customer paid everything. Please choose Cash.");
             }
             else
             {
@@ -215,15 +220,19 @@ namespace POS_System.Service
                 PaidUSD = paidUsd,
                 PaidKHR = paidKhr,
                 ChangeAmount = change,
+                Debt = debt,
                 SaleDetails = details
             }, products);
         }
 
-        public async Task<(bool Success, string? ErrorMessage)> RefundSaleAsync(int saleId, string? reason)
+        // Refund some items, or all of them. The customer gets back what they really paid: the discount, points and tax are shared by all items
+        public async Task<(string? Error, SaleRefund? Refund)> RefundAsync(RefundDTO dto)
         {
-            reason = reason?.Trim();
-            if (string.IsNullOrEmpty(reason)) return (false, "Please write the refund reason.");
-            if (reason.Length > 200) return (false, "The reason is too long.");
+            var reason = dto.Reason?.Trim();
+            if (string.IsNullOrEmpty(reason)) return ("Please write the refund reason.", null);
+            if (reason.Length > 200) return ("The reason is too long.", null);
+            var chosen = dto.Items.Where(i => i.Quantity != 0).ToList();
+            if (chosen.Count == 0) return ("Please choose the items to refund.", null);
 
             var userId = CurrentUserId;
             var shiftId = userId == null ? null : (await _shift.GetOpenShiftAsync(userId))?.CashShiftId;
@@ -231,39 +240,73 @@ namespace POS_System.Service
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                // Only the first click can change Completed -> Refunded
-                var changed = await _context.sales
-                    .Where(s => s.SaleID == saleId && s.Status == SaleStatus.Completed)
+                // This also holds the sale, so two refunds at the same moment wait for each other
+                var found = await _context.sales
+                    .Where(s => s.SaleID == dto.Id && s.Status == SaleStatus.Completed)
                     .ExecuteUpdateAsync(s => s
-                        .SetProperty(x => x.Status, SaleStatus.Refunded)
                         .SetProperty(x => x.RefundedAt, DateTime.Now)
                         .SetProperty(x => x.RefundedByUserId, userId)
                         .SetProperty(x => x.RefundReason, reason)
                         .SetProperty(x => x.RefundShiftId, shiftId));
-                if (changed == 0) return (false, "This sale was not found or is already refunded.");
+                if (found == 0) return ("This sale was not found or is already refunded.", null);
 
-                var details = await _context.saleDetails.AsNoTracking()
-                    .Where(d => d.SaleID == saleId && d.ProductID != null).OrderBy(d => d.ProductID).ToListAsync();
-                foreach (var d in details)
-                    await _inventory.RestoreStock(d.ProductID!.Value, d.Quantity ?? 0, $"Refund sale #{saleId}");
+                var sale = await _context.sales.Include(s => s.SaleDetails!).ThenInclude(d => d.Product).FirstAsync(s => s.SaleID == dto.Id);
+                var details = sale.SaleDetails!;
+                if (details.Sum(d => d.RefundedQuantity) != dto.Known) return ("This sale was changed. Please open the refund again.", null);
 
-                // Give back the used points and take back the earned points
-                var sale = await _context.sales.AsNoTracking().FirstAsync(x => x.SaleID == saleId);
-                var points = sale.PointsUsed - sale.PointsEarned;
+                decimal value = 0; // of the chosen items, before discount and tax
+                var names = new List<string>();
+                foreach (var item in chosen.OrderBy(i => details.FirstOrDefault(d => d.SaleDetailID == i.Id)?.ProductID))
+                {
+                    var line = details.FirstOrDefault(d => d.SaleDetailID == item.Id);
+                    var sold = line?.Quantity ?? 0;
+                    if (line == null || item.Quantity < 0 || item.Quantity > sold - line.RefundedQuantity) return ("The refund quantity is not valid.", null);
+                    value += (line.TotalAmount ?? 0) * item.Quantity / sold;
+                    line.RefundedQuantity += item.Quantity;
+                    names.Add($"{line.Product?.ProductName} x{item.Quantity:0.##}");
+                    if (line.ProductID != null) await _inventory.RestoreStock(line.ProductID.Value, item.Quantity, $"Refund sale #{dto.Id}");
+                }
+
+                var all = details.All(d => d.RefundedQuantity >= (d.Quantity ?? 0));
+                var full = details.Sum(d => d.TotalAmount ?? 0);
+                var share = full > 0 ? value / full : 0;
+                var total = sale.TotalAmount ?? 0;
+                var before = await _context.SaleRefunds.Where(r => r.SaleId == dto.Id).SumAsync(r => r.Points);
+                // The last refund takes exactly what is left, so nothing is lost by rounding
+                decimal Part(decimal whole, decimal done) => all ? whole - done : Math.Min(MoneyHelper.Round(whole * share, sale.Currency), whole - done);
+
+                var amount = Part(total, sale.RefundedAmount);
+                var fromDebt = Math.Min(sale.Debt, amount);
+                var points = sale.CustomerID == null ? 0 : sale.PointsUsed - sale.PointsEarned;
+                points = all ? points - before : (int)Math.Round(points * share);
+
+                var refund = new SaleRefund
+                {
+                    SaleId = sale.SaleID, UserId = userId, CashShiftId = shiftId, Currency = sale.Currency ?? "USD", ExchangeRate = sale.ExchangeRate,
+                    Amount = amount, DebtAmount = fromDebt, Points = points, Reason = reason,
+                    CashAmount = sale.PaymentMethod is "Cash" or PaymentMethod.Debt ? amount - fromDebt : 0,
+                    Items = string.Join(", ", names) is var text && text.Length > 500 ? text[..500] : text
+                };
+                _context.SaleRefunds.Add(refund);
+                sale.RefundedTax += Part(sale.TaxAmount, sale.RefundedTax);
+                sale.RefundedAmount += amount;
+                sale.Debt -= fromDebt;
+                if (all) sale.Status = SaleStatus.Refunded;
+
                 if (points != 0)
                     await _context.customers.Where(c => c.CustomerId == sale.CustomerID)
                         .ExecuteUpdateAsync(c => c.SetProperty(x => x.Points, x => x.Points + points));
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
-                _telegram.Send(_settings, $"↩️ {_settings.ShopName}: sale #{saleId} was refunded ({MoneyHelper.Format(sale.TotalAmount, sale.Currency)}). Reason: {reason}");
-                return (true, null);
+                _telegram.Send(_settings, $"↩️ {_settings.ShopName}: refund of sale #{sale.SaleID}, {MoneyHelper.Format(amount, sale.Currency)}{(all ? " (all items)" : "")}\n{refund.Items}\nReason: {reason}");
+                return (null, refund);
             }
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                _logger.LogError(ex, "Failed to refund sale {SaleId}", saleId);
-                return (false, "The refund was not saved. Please try again.");
+                _logger.LogError(ex, "Failed to refund sale {SaleId}", dto.Id);
+                return ("The refund was not saved. Please try again.", null);
             }
         }
 
@@ -284,7 +327,8 @@ namespace POS_System.Service
             var today = DateTime.Today;
             return await _context.sales.AsNoTracking()
                 .Where(s => show != "today" || s.SaleDate >= today)
-                .Where(s => show != "refunded" || s.Status == SaleStatus.Refunded)
+                .Where(s => show != "refunded" || s.RefundedAt != null)
+                .Where(s => show != "debt" || s.Debt > 0)
                 .Include(s => s.Customer)
                 .Include(s => s.ApplicationUser)
                 .Include(s => s.SaleDetails!)
@@ -307,12 +351,12 @@ namespace POS_System.Service
             var tomorrow = today.AddDays(1);
             var sales = await _context.sales
                 .Where(s => s.Status == SaleStatus.Completed && s.SaleDate >= today && s.SaleDate < tomorrow)
-                .Select(s => new { Net = (s.TotalAmount ?? 0) - s.TaxAmount, s.Currency, s.ExchangeRate })
+                .Select(s => new { Net = (s.TotalAmount ?? 0) - s.TaxAmount - s.RefundedAmount + s.RefundedTax, s.Currency, s.ExchangeRate })
                 .ToListAsync();
             return (sales.Count, sales.Sum(s => ToUsd(s.Net, s.Currency, s.ExchangeRate)));
         }
 
-        // Sales = money received without tax. Profit = sales - cost of the items. Refunded sales are not counted.
+        // Sales = money received without tax. Profit = sales - cost of the items. Refunded items are not counted.
         public async Task<DashboardDTO> GetDashboardAsync(int month, int year)
         {
             var start = new DateTime(year, month, 1);
@@ -323,14 +367,15 @@ namespace POS_System.Service
                 .Select(s => new
                 {
                     s.SaleDate, s.Currency, s.ExchangeRate, s.DiscountPercent, s.SubTotal,
-                    Net = (s.TotalAmount ?? 0) - s.TaxAmount,
+                    Net = (s.TotalAmount ?? 0) - s.TaxAmount - s.RefundedAmount + s.RefundedTax,
+                    Paid = (s.TotalAmount ?? 0) - s.TaxAmount,
                     Lines = s.SaleDetails!.Select(d => new
                     {
                         d.ProductID,
                         Name = d.Product != null ? d.Product.ProductName : "Unknown product",
-                        Quantity = d.Quantity ?? 0,
-                        Total = d.TotalAmount ?? 0,
-                        Cost = (d.CostPrice ?? 0) * (d.Quantity ?? 0)
+                        Quantity = (d.Quantity ?? 0) - d.RefundedQuantity,
+                        Total = d.Quantity > 0 ? (d.TotalAmount ?? 0) * (d.Quantity.Value - d.RefundedQuantity) / d.Quantity.Value : 0,
+                        Cost = (d.CostPrice ?? 0) * ((d.Quantity ?? 0) - d.RefundedQuantity)
                     }).ToList()
                 })
                 .AsSplitQuery()
@@ -363,7 +408,7 @@ namespace POS_System.Service
                 {
                     l.ProductID, l.Name, l.Quantity,
                     // Discount and points are shared by all items (old sales have no SubTotal)
-                    Revenue = ToUsd(l.Total * (s.SubTotal > 0 ? s.Net / s.SubTotal : 1 - s.DiscountPercent / 100), s.Currency, s.ExchangeRate),
+                    Revenue = ToUsd(l.Total * (s.SubTotal > 0 ? s.Paid / s.SubTotal : 1 - s.DiscountPercent / 100), s.Currency, s.ExchangeRate),
                     Cost = ToUsd(l.Cost, s.Currency, s.ExchangeRate)
                 }))
                 .GroupBy(l => new { l.ProductID, l.Name })

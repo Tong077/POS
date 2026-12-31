@@ -17,6 +17,7 @@ namespace POS_System.Data
         public DbSet<Customer> customers { get; set; }
         public DbSet<Inventory> inventories { get; set; }
         public DbSet<Product> products { get; set; }
+        public DbSet<ProductImage> ProductImages { get; set; }
         public DbSet<Supplier> suppliers { get; set; }
         public DbSet<SaleDetail> saleDetails { get; set; }
         public DbSet<Sale> sales { get; set; }
@@ -28,6 +29,10 @@ namespace POS_System.Data
         public DbSet<StockMovement> StockMovements { get; set; }
         public DbSet<CashShift> CashShifts { get; set; }
         public DbSet<Setting> Settings { get; set; }
+        public DbSet<ActivityLog> ActivityLogs { get; set; }
+        public DbSet<SaleRefund> SaleRefunds { get; set; }
+        public DbSet<CustomerPayment> CustomerPayments { get; set; }
+        public DbSet<Expense> Expenses { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -71,6 +76,7 @@ namespace POS_System.Data
             {
                 entity.Property(e => e.IsActive).HasDefaultValue(true);
                 entity.HasIndex(e => e.Barcode).IsUnique();
+                entity.HasMany(e => e.Images).WithOne().HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<Sale>(entity =>
@@ -91,6 +97,29 @@ namespace POS_System.Data
             modelBuilder.Entity<Currency>().Property(e => e.ExchangeRate).HasPrecision(18, 6);
 
             modelBuilder.Entity<StockMovement>().HasIndex(e => new { e.ProductId, e.CreatedAt });
+
+            modelBuilder.Entity<SaleRefund>(entity =>
+            {
+                entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
+                entity.HasIndex(e => e.CreatedAt);
+                entity.HasIndex(e => e.CashShiftId);
+                entity.HasOne(e => e.Sale).WithMany().HasForeignKey(e => e.SaleId).OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<CustomerPayment>(entity =>
+            {
+                entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
+                entity.HasIndex(e => e.CreatedAt);
+                entity.HasIndex(e => e.CashShiftId);
+                entity.HasOne(e => e.Customer).WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity<Expense>(entity =>
+            {
+                entity.Property(e => e.ExchangeRate).HasPrecision(18, 6);
+                entity.HasIndex(e => e.Date);
+                entity.HasIndex(e => e.CashShiftId);
+            });
+
+            modelBuilder.Entity<ActivityLog>().HasIndex(e => e.CreatedAt);
 
             // A cashier can have only one open shift
             modelBuilder.Entity<CashShift>().HasIndex(e => e.UserId).IsUnique().HasFilter("[ClosedAt] IS NULL");

@@ -6,10 +6,13 @@
 }
 <div class="sell-head">
     <h3>What is the customer buying?</h3>
-    @if ((bool)ViewBag.HasShift)
-    {
-        <a asp-controller="Shift" asp-action="Index" class="btn btn-light"><i class="icon-wallet mr-2"></i>Close my shift</a>
-    }
+    <div class="sell-tools">
+        <a href="@Url.Action("Screen")" target="customerScreen" class="btn btn-light" id="openScreen"><i class="icon-screen-desktop mr-2"></i>Customer screen</a>
+        @if ((bool)ViewBag.HasShift)
+        {
+            <a asp-controller="Shift" asp-action="Index" class="btn btn-light"><i class="icon-wallet mr-2"></i>Close my shift</a>
+        }
+    </div>
 </div>
 @if (!(bool)ViewBag.HasShift)
 {
@@ -24,12 +27,14 @@
         <div class="pos-search">
             <i class="fa-solid fa-barcode"></i>
             <input type="search" id="searchInput" class="form-control" placeholder="Scan or type a name (F2)" aria-label="Scan a barcode or type a product name" autocomplete="off" autofocus>
+            <button type="button" class="btn btn-soft" id="scanCamera" aria-label="Scan with the camera" title="Scan with the camera"><i class="fa-solid fa-camera"></i></button>
+            <button type="button" class="btn btn-soft" id="newProduct"><i class="fa-solid fa-plus mr-2"></i>New product</button>
         </div>
         <div class="category-chips" id="categoryChips">
             <button type="button" class="chip active" data-category="">All</button>
             @foreach (POS_System.Models.Category category in ViewBag.Categories)
             {
-                <button type="button" class="chip" data-category="@category.CategoryId">@category.CategoryName</button>
+                <button type="button" class="chip" data-category="@category.CategoryId" translate="no">@category.CategoryName</button>
             }
         </div>
         <div class="product-grid" id="productGrid"></div>
@@ -41,20 +46,25 @@
             <div id="cartStep">
                 <div class="cart-head">
                     <h4>Cart <span class="tag" id="cartCount">0</span></h4>
-                    <button type="button" class="btn btn-soft" id="clearCart">Start again</button>
+                    <div>
+                        <button type="button" class="btn btn-soft" id="holdCart" title="Keep this cart and serve the next customer">Hold</button>
+                        <button type="button" class="btn btn-soft" id="clearCart">Start again</button>
+                    </div>
                 </div>
+                <div class="held" id="heldCarts"></div>
 
                 <div class="cart-customer">
                     <select id="customerSelect" class="form-control" aria-label="Customer">
                         <option value="">Walk-in customer</option>
                         @foreach (POS_System.Models.Customer c in ViewBag.Customers)
                         {
-                            <option value="@c.CustomerId" data-points="@c.Points">@c.CustomerName@(string.IsNullOrEmpty(c.Phone) ? "" : " - " + c.Phone)</option>
+                            <option value="@c.CustomerId" data-points="@c.Points" data-debt="@(((Dictionary<int, decimal>)ViewBag.Debts).GetValueOrDefault(c.CustomerId).ToString(System.Globalization.CultureInfo.InvariantCulture))" translate="no">@c.CustomerName@(string.IsNullOrEmpty(c.Phone) ? "" : " - " + c.Phone)</option>
                         }
                     </select>
                     <button type="button" class="btn btn-soft" data-toggle="modal" data-target="#addCustomerModal" aria-label="Add new customer"><i class="fa-solid fa-user-plus"></i></button>
                 </div>
 
+                <div class="owes" id="owes"></div>
                 <div class="cart-items" id="order-list"></div>
                 <div class="pairs" id="pairs"></div>
 
@@ -92,10 +102,12 @@
                     <button type="button" data-value="Cash" class="active">Cash</button>
                     <button type="button" data-value="KHQR">KHQR</button>
                     <button type="button" data-value="Card">Card</button>
+                    <button type="button" data-value="Debt">Pay later</button>
                 </div>
 
+                <div class="debt-box" id="debtBox" hidden><span id="debtText"></span><button type="button" class="btn btn-dark" id="chooseCustomer">Choose the customer</button></div>
                 <div id="cashBox">
-                    <h5>How much did they give?</h5>
+                    <h5 id="cashTitle">How much did they give?</h5>
                     <div class="cash-notes segmented" id="cashNotes" role="group" aria-label="Cash from the customer"></div>
                     <div class="cash-typed">
                         <div><label for="paidUSD">Or type $</label><input type="number" id="paidUSD" class="form-control" min="0" step="0.01" placeholder="0.00"></div>

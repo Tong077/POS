@@ -105,8 +105,12 @@ namespace POS_System.Service
         {
             var rows = new List<(string? File, string? Owner)>();
             if (folder == ImageFolder.Products)
+            {
                 rows.AddRange((await _context.products.Where(p => p.Image != null && p.Image != "").Select(p => new { p.Image, p.ProductName }).ToListAsync())
                     .Select(p => (p.Image, p.ProductName)));
+                rows.AddRange((await _context.ProductImages.Join(_context.products, i => i.ProductId, p => p.ProductId, (i, p) => new { i.FileName, p.ProductName }).ToListAsync())
+                    .Select(i => ((string?)i.FileName, i.ProductName)));
+            }
             else if (folder == ImageFolder.Users)
                 rows.AddRange((await _context.Users.OfType<ApplicationUser>().Where(u => u.ImagePath != null && u.ImagePath != "").Select(u => new { u.ImagePath, u.DisplayUsername }).ToListAsync())
                     .Select(u => (u.ImagePath, u.DisplayUsername)));
@@ -114,7 +118,7 @@ namespace POS_System.Service
                 rows.Add((_setting.Get().Logo, "Shop logo"));
 
             return rows.GroupBy(r => Path.GetFileName(r.File!), StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => x.Owner ?? "?")), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => x.Owner ?? "?").Distinct()), StringComparer.OrdinalIgnoreCase);
         }
 
         private static bool IsImage(string fileName) => Extensions.Contains(Path.GetExtension(fileName).ToLowerInvariant());

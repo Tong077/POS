@@ -46,6 +46,11 @@ namespace POS_System.Models
         [RegularExpression(@"^(-?\d+|@\w+)$", ErrorMessage = "The Telegram chat ID is a number, for example 123456789.")]
         public string? TelegramChatId { get; set; }
 
+        // The report of the day, sent to Telegram every evening
+        public bool DailyReport { get; set; } = true;
+        [Required(ErrorMessage = "Please choose a time."), RegularExpression(@"^([01]\d|2[0-3]):[0-5]\d$", ErrorMessage = "Please choose a time, for example 21:00.")]
+        public string DailyReportTime { get; set; } = "21:00";
+
         public bool PointsOn => PointsPerUsd > 0;
         public bool KhqrOn => !string.IsNullOrEmpty(KhqrAccount);
         public bool TelegramOn => !string.IsNullOrEmpty(TelegramToken) && !string.IsNullOrEmpty(TelegramChatId);

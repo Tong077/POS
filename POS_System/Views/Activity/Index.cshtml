@@ -1,0 +1,64 @@
+@model X.PagedList.IPagedList<POS_System.Models.ActivityLog>
+@{
+    ViewData["Title"] = "Activity log";
+    var area = (string?)ViewBag.Area;
+    var person = (string?)ViewBag.Person;
+    var day = ((DateTime?)ViewBag.Day)?.ToString("yyyy-MM-dd");
+    var people = (List<(string Id, string Name)>)ViewBag.People;
+    var areas = new[] { ("Sales", "icon-docs"), ("Products", "icon-tag"), ("Stock", "icon-layers"), ("Customers", "icon-people"), ("Cash drawer", "icon-wallet"), ("Login", "icon-login"), ("Users", "icon-user"), ("Settings", "icon-settings") };
+    string DayName(DateTime d) => d.Date == DateTime.Today ? "Today" : d.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : d.ToString("dddd, dd MMM yyyy");
+}
+<div class="table-head">
+    <div>
+        <h4 class="page-title">Activity log</h4>
+        <p class="page-help">Who did what, and when. Nobody can change this list here.</p>
+    </div>
+    @if (area != null || person != null || day != null) { <a href="@Url.Action("Index")" class="btn btn-light">Show everything</a> }
+</div>
+<div class="filters">
+    <partial name="_TableSearch" model="Model" />
+    <form method="get" action="@Url.Action("Index")" class="log-filter">
+        <input type="hidden" name="area" value="@area" disabled="@(area == null)" />
+        <select name="person" class="form-control" aria-label="Person" onchange="this.form.requestSubmit()">
+            <option value="">Everybody</option>
+            @foreach (var p in people) { <option translate="no" value="@p.Id" selected="@(p.Id == person)">@p.Name</option> }
+        </select>
+        <input type="date" name="day" value="@day" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" aria-label="Day" onchange="this.form.requestSubmit()" />
+    </form>
+    <nav class="category-chips" aria-label="Show only">
+        <a href="@Url.Action("Index", new { person, day })" class="chip @(string.IsNullOrEmpty(area) ? "active" : "")">All</a>
+        <a href="@Url.Action("Index", new { area = "important", person, day })" class="chip @(area == "important" ? "active" : "")">Important</a>
+        @foreach (var (name, _) in areas)
+        {
+            <a href="@Url.Action("Index", new { area = name, person, day })" class="chip @(area == name ? "active" : "")">@name</a>
+        }
+    </nav>
+</div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-clock-rotate-left", "No activity here yet.")' /></div>
+    }
+    else
+    {
+        foreach (var group in Model.GroupBy(a => a.CreatedAt.Date))
+        {
+            <h5 class="log-day">@DayName(group.Key)</h5>
+            <div class="row-list">
+                @foreach (var a in group)
+                {
+                    <article class="row-card">
+                        <span class="change-mark @(a.Important ? "down" : "up")"><i class="@(areas.FirstOrDefault(x => x.Item1 == a.Area).Item2 ?? "icon-settings")"></i></span>
+                        <div class="row-main">
+                            <strong translate="no">@a.Text</strong>
+                            <small>@(a.UserName ?? "Nobody logged in")@(a.Area == "Login" && a.IpAddress != null ? " · from " + (a.IpAddress is "::1" or "127.0.0.1" ? "this computer" : a.IpAddress) : "")</small>
+                        </div>
+                        <span class="tag">@a.Area</span>
+                        <div class="row-side"><strong>@a.CreatedAt.ToString("HH:mm")</strong></div>
+                    </article>
+                }
+            </div>
+        }
+        <partial name="_Pager" model="Model" />
+    }
+</div>

@@ -229,6 +229,49 @@ namespace POS_System.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("POS_System.Models.ActivityLog", b =>
+                {
+                    b.Property<int>("ActivityLogId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ActivityLogId"));
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Important")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("ActivityLogId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("ActivityLogs");
+                });
+
             modelBuilder.Entity("POS_System.Models.ApplicationRole", b =>
                 {
                     b.Property<int>("Id")
@@ -402,6 +445,115 @@ namespace POS_System.Migrations
                     b.ToTable("customers");
                 });
 
+            modelBuilder.Entity("POS_System.Models.CustomerPayment", b =>
+                {
+                    b.Property<int>("CustomerPaymentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CustomerPaymentId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("CashShiftId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CashierName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("CustomerPaymentId");
+
+                    b.HasIndex("CashShiftId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("CustomerId");
+
+                    b.ToTable("CustomerPayments");
+                });
+
+            modelBuilder.Entity("POS_System.Models.Expense", b =>
+                {
+                    b.Property<int>("ExpenseId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ExpenseId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("CashShiftId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CashierName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("ExpenseId");
+
+                    b.HasIndex("CashShiftId");
+
+                    b.HasIndex("Date");
+
+                    b.ToTable("Expenses");
+                });
+
             modelBuilder.Entity("POS_System.Models.Inventory", b =>
                 {
                     b.Property<int>("InventoryId")
@@ -513,6 +665,32 @@ namespace POS_System.Migrations
                     b.ToTable("products");
                 });
 
+            modelBuilder.Entity("POS_System.Models.ProductImage", b =>
+                {
+                    b.Property<int>("ProductImageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ProductImageId"));
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("ProductImageId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("ProductImages");
+                });
+
             modelBuilder.Entity("POS_System.Models.RolePermission", b =>
                 {
                     b.Property<int>("RolePermissionId")
@@ -556,6 +734,9 @@ namespace POS_System.Migrations
                     b.Property<int?>("CustomerID")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("Debt")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasColumnType("decimal(18,2)");
 
@@ -595,11 +776,17 @@ namespace POS_System.Migrations
                     b.Property<int?>("RefundShiftId")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("RefundedAmount")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime?>("RefundedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("RefundedByUserId")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("RefundedTax")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime>("SaleDate")
                         .HasColumnType("datetime2");
@@ -656,6 +843,9 @@ namespace POS_System.Migrations
                     b.Property<decimal?>("Quantity")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal>("RefundedQuantity")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int?>("SaleID")
                         .HasColumnType("int");
 
@@ -669,6 +859,67 @@ namespace POS_System.Migrations
                     b.HasIndex("SaleID");
 
                     b.ToTable("saleDetails");
+                });
+
+            modelBuilder.Entity("POS_System.Models.SaleRefund", b =>
+                {
+                    b.Property<int>("SaleRefundId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SaleRefundId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("CashAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("CashShiftId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<decimal>("DebtAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Items")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SaleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("SaleRefundId");
+
+                    b.HasIndex("CashShiftId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("SaleId");
+
+                    b.ToTable("SaleRefunds");
                 });
 
             modelBuilder.Entity("POS_System.Models.Setting", b =>
@@ -819,6 +1070,17 @@ namespace POS_System.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("POS_System.Models.CustomerPayment", b =>
+                {
+                    b.HasOne("POS_System.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("POS_System.Models.Inventory", b =>
                 {
                     b.HasOne("POS_System.Models.Product", "Product")
@@ -841,6 +1103,15 @@ namespace POS_System.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("POS_System.Models.ProductImage", b =>
+                {
+                    b.HasOne("POS_System.Models.Product", null)
+                        .WithMany("Images")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("POS_System.Models.RolePermission", b =>
@@ -890,6 +1161,17 @@ namespace POS_System.Migrations
                     b.Navigation("Sale");
                 });
 
+            modelBuilder.Entity("POS_System.Models.SaleRefund", b =>
+                {
+                    b.HasOne("POS_System.Models.Sale", "Sale")
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Sale");
+                });
+
             modelBuilder.Entity("POS_System.Models.StockMovement", b =>
                 {
                     b.HasOne("POS_System.Models.Product", "Product")
@@ -913,6 +1195,8 @@ namespace POS_System.Migrations
 
             modelBuilder.Entity("POS_System.Models.Product", b =>
                 {
+                    b.Navigation("Images");
+
                     b.Navigation("Inventory");
 
                     b.Navigation("SaleDetails");

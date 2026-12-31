@@ -1,0 +1,62 @@
+@model POS_System.Models.DTO.CustomerDebt
+@{
+    ViewData["Title"] = "Customer debt";
+    var canPay = Model.Sales.Count > 0 && await Me.CanAsync("Create");
+    string Plain(decimal n) => n.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="card">
+    <div class="card-body">
+        <h4 class="card-title">Customer debt</h4>
+        <p class="debt-name" translate="no">@Model.Customer.CustomerName@(string.IsNullOrEmpty(Model.Customer.Phone) ? "" : " · " + Model.Customer.Phone)</p>
+        <div class="debt-total @(Model.Sales.Count == 0 ? "ok" : "")">
+            <span>@(Model.Sales.Count == 0 ? "Nothing to pay" : "Still owes")</span>
+            <strong>@MoneyHelper.Format(Model.InUsd, "USD")</strong>
+            @if (Model.InUsd > 0) { <span>= @MoneyHelper.Format(Model.InKhr, "KHR")</span> }
+        </div>
+        @if (canPay)
+        {
+            <form asp-action="PayDebt" method="post" data-debt data-usd="@Plain(Model.InUsd)" data-khr="@Plain(Model.InKhr)">
+                <input type="hidden" name="customerId" value="@Model.Customer.CustomerId" />
+                <input type="hidden" name="known" value="@Model.Known" />
+                <div class="form-row">
+                    <div class="form-group col-7">
+                        <label for="amount">How much did they pay?</label>
+                        <input type="number" id="amount" name="amount" class="form-control big-input" min="0.01" step="any" inputmode="decimal" value="@ViewBag.Amount" required autofocus />
+                    </div>
+                    <div class="form-group col-5">
+                        <label for="currency">Currency</label>
+                        <select id="currency" name="currency" class="form-control big-input"><option value="USD" selected="@(ViewBag.Currency != "KHR")">$ USD</option><option value="KHR" selected="@(ViewBag.Currency == "KHR")">៛ KHR</option></select>
+                    </div>
+                </div>
+                <p class="debt-left"><button type="button" class="chip" data-all>Pay everything</button><span role="status"></span></p>
+                <div class="form-group">
+                    <label for="method">Paid by</label>
+                    <select id="method" name="method" class="form-control"><option value="Cash">Cash</option><option value="KHQR">KHQR</option><option value="Card">Card</option></select>
+                </div>
+                <div class="form-group"><label for="note">Note</label><input id="note" name="note" class="form-control" maxlength="200" autocomplete="off" /></div>
+                <partial name="_FormButtons" model='("Save payment", false)' />
+            </form>
+        }
+        @if (Model.Sales.Count > 0)
+        {
+            <h5 class="mt-4">Not paid yet</h5>
+            <ul class="plain-lines">
+                @foreach (var sale in Model.Sales)
+                {
+                    <li><div><a asp-controller="Pos" asp-action="Receipt" asp-route-id="@sale.SaleID" target="_blank">#@sale.SaleID</a> · <span>@sale.SaleDate.ToString("dd MMM yyyy")</span><small translate="no">@string.Join(", ", sale.SaleDetails!.Where(d => d.Quantity > d.RefundedQuantity).Select(d => $"{d.Product?.ProductName} x{d.Quantity - d.RefundedQuantity:0.##}"))</small></div><strong>@MoneyHelper.Format(sale.Debt, sale.Currency)</strong></li>
+                }
+            </ul>
+        }
+        @if (Model.Payments.Count > 0)
+        {
+            <h5 class="mt-4">Payments</h5>
+            <ul class="plain-lines">
+                @foreach (var p in Model.Payments)
+                {
+                    <li><div><span>@p.CreatedAt.ToString("dd MMM yyyy HH:mm")</span> · <span>@p.PaymentMethod</span><small translate="no">@string.Join(" · ", new[] { p.CashierName, p.Note }.Where(x => !string.IsNullOrEmpty(x)))</small></div><strong>@MoneyHelper.Format(p.Amount, p.Currency)</strong></li>
+                }
+            </ul>
+        }
+        @if (!canPay) { <div class="form-actions"><a asp-action="Index" class="btn btn-light" data-cancel>Cancel</a></div> }
+    </div>
+</div>

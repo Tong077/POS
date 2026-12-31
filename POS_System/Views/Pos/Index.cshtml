@@ -13,21 +13,23 @@
     </div>
     <div class="table-buttons">
         <partial name="_Export" model='"sales"' />
+        @if (Me.IsAdmin) { <a asp-controller="Report" asp-action="Index" class="btn btn-light"><i class="icon-chart mr-2"></i>Report</a> }
         @if (canSell) { <a asp-action="pos" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>New sale</a> }
     </div>
 </div>
 <div class="filters">
     <partial name="_TableSearch" model="Model" />
     <nav class="category-chips" aria-label="Show only">
-        <a href="@Url.Action("Index")" class="chip @(show is not ("today" or "refunded") ? "active" : "")">All</a>
+        <a href="@Url.Action("Index")" class="chip @(show is not ("today" or "refunded" or "debt") ? "active" : "")">All</a>
         <a href="@Url.Action("Index", new { show = "today" })" class="chip @(show == "today" ? "active" : "")">Today</a>
         <a href="@Url.Action("Index", new { show = "refunded" })" class="chip @(show == "refunded" ? "active" : "")">Refunded</a>
+        <a href="@Url.Action("Index", new { show = "debt" })" class="chip @(show == "debt" ? "active" : "")">Not paid yet</a>
     </nav>
 </div>
 <div data-list>
     @if (Model.Count == 0)
     {
-        <div class="card"><partial name="_EmptyTable" model='("fa-receipt", show == "today" ? "No sales today yet." : show == "refunded" ? "No refunds." : "No sales yet.")' /></div>
+        <div class="card"><partial name="_EmptyTable" model='("fa-receipt", show == "today" ? "No sales today yet." : show == "refunded" ? "No refunds." : show == "debt" ? "Every sale is paid." : "No sales yet.")' /></div>
     }
     else
     {
@@ -36,19 +38,21 @@
             {
                 var refunded = sale.Status == SaleStatus.Refunded;
                 <article class="row-card @(refunded ? "off" : "")">
-                    <span class="row-icon @(sale.PaymentMethod == "Cash" ? "tint-1" : sale.PaymentMethod == "KHQR" ? "tint-2" : "tint-0")" title="@sale.PaymentMethod"><i class="fa-solid @(sale.PaymentMethod == "Cash" ? "fa-money-bill-wave" : sale.PaymentMethod == "KHQR" ? "fa-qrcode" : "fa-credit-card")"></i></span>
+                    <span class="row-icon @(sale.PaymentMethod == "Cash" ? "tint-1" : sale.PaymentMethod == "KHQR" ? "tint-2" : "tint-0")" title="@PaymentMethod.Name(sale.PaymentMethod)"><i class="fa-solid @(sale.PaymentMethod == "Cash" ? "fa-money-bill-wave" : sale.PaymentMethod == "KHQR" ? "fa-qrcode" : sale.PaymentMethod == PaymentMethod.Debt ? "fa-hourglass-half" : "fa-credit-card")"></i></span>
                     <div class="row-main">
-                        <strong>@string.Join(", ", sale.SaleDetails!.Select(d => $"{d.Product?.ProductName} x{d.Quantity:0.##}"))</strong>
+                        <strong translate="no">@string.Join(", ", sale.SaleDetails!.Select(d => $"{d.Product?.ProductName} x{d.Quantity:0.##}"))</strong>
                         <small>@string.Join(" · ", new[] { "#" + sale.SaleID, sale.SaleDate.ToString("dd MMM yyyy HH:mm"), sale.Customer?.CustomerName ?? "Walk-in", string.IsNullOrEmpty(sale.ApplicationUser?.DisplayUsername) ? null : "by " + sale.ApplicationUser.DisplayUsername }.Where(x => x != null))</small>
+                        @if (sale.Debt > 0) { <a class="tag warn" asp-controller="Customer" asp-action="Details" asp-route-CustomerId="@sale.CustomerID">Still to pay: @MoneyHelper.Format(sale.Debt, sale.Currency)</a> }
+                        @if (sale.RefundedAt != null && !refunded) { <span class="tag bad" title="@sale.RefundReason">Refunded: @MoneyHelper.Format(sale.RefundedAmount, sale.Currency)</span> }
                         @if (refunded) { <span class="tag bad">Refunded@(string.IsNullOrEmpty(sale.RefundReason) ? "" : ": " + sale.RefundReason)</span> }
                     </div>
-                    <div class="row-side"><strong class="amount">@MoneyHelper.Format(sale.TotalAmount, sale.Currency)</strong><small>@sale.PaymentMethod</small></div>
+                    <div class="row-side"><strong class="amount">@MoneyHelper.Format(sale.TotalAmount, sale.Currency)</strong><small>@PaymentMethod.Name(sale.PaymentMethod)</small></div>
                     <div class="row-buttons">
                         <a asp-action="Receipt" asp-route-id="@sale.SaleID" target="_blank" class="btn btn-soft" aria-label="Receipt of sale @sale.SaleID">Receipt</a>
                         @if (canRefund && !refunded)
                         {
                             <button type="button" class="btn btn-soft red" data-toggle="modal" data-target="#refundModal" aria-label="Refund sale @sale.SaleID"
-                                    data-id="@sale.SaleID" data-total="@MoneyHelper.Format(sale.TotalAmount, sale.Currency)">Refund</button>
+                                    data-id="@sale.SaleID">Refund</button>
                         }
                     </div>
                 </article>
@@ -62,28 +66,78 @@
 {
     <div class="modal fade side" id="refundModal" tabindex="-1" role="dialog" aria-labelledby="refundTitle">
         <div class="modal-dialog" role="document">
-            <form asp-action="Refund" method="post" class="modal-content">
-                <input type="hidden" name="id" id="refundId" />
+            <form asp-action="Refund" method="post" class="modal-content" id="refundForm" data-url="@Url.Action("RefundInfo")">
+                <input type="hidden" name="Id" id="refundId" /><input type="hidden" name="Known" id="refundKnown" />
                 <div class="modal-header"><h5 class="modal-title" id="refundTitle"></h5></div>
                 <div class="modal-body">
-                    <p>Give back <strong id="refundTotal"></strong>. All items return to stock. This cannot be undone.</p>
+                    <div class="refund-head"><strong>What comes back?</strong><button type="button" class="btn btn-soft" id="refundAll">All items</button></div>
+                    <div id="refundLines"></div>
+                    <div class="refund-sum" id="refundSum" role="status"></div>
+                    <p>The items return to stock. This cannot be undone.</p>
                     <div class="form-group">
                         <label for="refundReason">Reason</label>
-                        <input type="text" name="reason" id="refundReason" class="form-control" maxlength="200" required placeholder="Example: broken item" />
+                        <input type="text" name="Reason" id="refundReason" class="form-control" maxlength="200" required placeholder="Example: broken item" />
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger">Refund sale</button>
+                    <button type="submit" class="btn btn-danger" id="refundSave" disabled>Refund</button>
                 </div>
             </form>
         </div>
     </div>
     <script>
-        $('#refundModal').on('show.bs.modal', function (e) {
-            $('#refundId').val(e.relatedTarget.dataset.id);
-            $('#refundTitle').text('Refund sale #' + e.relatedTarget.dataset.id);
-            $('#refundTotal').text(e.relatedTarget.dataset.total);
-        }).on('shown.bs.modal', () => $('#refundReason').focus());
+        (function () {
+            const $id = id => document.getElementById(id), form = $id('refundForm');
+            let sale = null;
+            const chosen = () => sale.lines.filter(l => l.take > 0);
+
+            // The server calculates it again, this is only for showing
+            function draw() {
+                $id('refundLines').innerHTML = sale.lines.map((l, i) => `<div class="cart-item">
+                    <div class="info"><strong translate="no">${escapeHtml(l.name)}</strong><small>${formatMoney(l.value, sale.currency)} x ${l.left}</small></div>
+                    <div class="qty"><button type="button" data-line="${i}" data-step="-1" aria-label="Less" ${l.take <= 0 ? 'disabled' : ''}>−</button><span>${l.take}</span><button type="button" data-line="${i}" data-step="1" aria-label="More" ${l.take >= l.left ? 'disabled' : ''}>+</button></div>
+                </div>`).join('') + chosen().map((l, i) => `<input type="hidden" name="Items[${i}].Id" value="${l.id}"><input type="hidden" name="Items[${i}].Quantity" value="${l.take}">`).join('');
+                const all = sale.lines.every(l => l.take >= l.left), rest = sale.total - sale.refunded, digits = sale.currency === 'KHR' ? 1 : 100;
+                const value = sale.lines.reduce((sum, l) => sum + l.value * l.take, 0);
+                const amount = all ? rest : Math.min(rest, Math.round((sale.full > 0 ? sale.total * value / sale.full : 0) * digits + 1e-7) / digits);
+                const debt = Math.min(sale.debt, amount), back = amount - debt;
+                $id('refundSum').innerHTML = !chosen().length ? '' : (debt > 0 ? `<span>The debt gets smaller</span><b>${formatMoney(debt, sale.currency)}</b>` : '')
+                    + (back > 0 || !debt ? `<span>Give back${sale.method === 'KHQR' || sale.method === 'Card' ? ' (paid by ' + sale.method + ')' : ''}</span><strong>${formatMoney(back, sale.currency)}</strong>` : '');
+                $id('refundSave').disabled = !chosen().length;
+            }
+            $('#refundModal').on('show.bs.modal', async function (e) {
+                const id = e.relatedTarget.dataset.id;
+                sale = null;
+                $id('refundId').value = id;
+                $id('refundTitle').textContent = 'Refund sale #' + id;
+                $id('refundLines').innerHTML = $id('refundSum').innerHTML = $id('refundReason').value = '';
+                $id('refundSave').disabled = $id('refundAll').disabled = true;
+                try {
+                    const response = await fetch(form.dataset.url + '/' + id);
+                    if (!response.ok || response.redirected) throw 0;
+                    const data = await response.json();
+                    if ($id('refundId').value !== id) return;
+                    sale = data;
+                } catch { notify('error', 'Something went wrong. Please refresh the page and try again.'); return; }
+                $id('refundKnown').value = sale.known;
+                const only = sale.lines.length === 1 && sale.lines[0].left <= 1; // nothing to choose
+                sale.lines.forEach(l => l.take = only ? l.left : 0);
+                $id('refundAll').disabled = only;
+                draw();
+                if (only) $id('refundReason').focus();
+            });
+            $id('refundLines').addEventListener('click', function (e) {
+                const b = e.target.closest('[data-step]');
+                if (!b) return;
+                const line = sale.lines[b.dataset.line];
+                line.take = Math.min(line.left, Math.max(0, line.take + +b.dataset.step));
+                draw();
+                const again = $id('refundLines').querySelector(`[data-line="${b.dataset.line}"][data-step="${b.dataset.step}"]`);
+                if (again && !again.disabled) again.focus();
+            });
+            $id('refundAll').addEventListener('click', () => { sale.lines.forEach(l => l.take = l.left); draw(); $id('refundReason').focus(); });
+            form.addEventListener('submit', () => setTimeout(() => $id('refundSave').disabled = true));
+        })();
     </script>
 }

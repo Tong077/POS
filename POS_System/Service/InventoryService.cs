@@ -206,7 +206,7 @@ namespace POS_System.Service
             var sold = await entityConntext.saleDetails
                 .Where(d => d.ProductID != null && d.Sale!.Status == SaleStatus.Completed && d.Sale.SaleDate >= from)
                 .GroupBy(d => d.ProductID!.Value)
-                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity ?? 0), First = g.Min(x => x.Sale!.SaleDate) })
+                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => (x.Quantity ?? 0) - x.RefundedQuantity), First = g.Min(x => x.Sale!.SaleDate) })
                 .ToDictionaryAsync(x => x.ProductId);
 
             var products = await entityConntext.products

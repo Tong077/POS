@@ -1,0 +1,12 @@
+@model POS_System.Models.Expense
+@{ ViewData["Title"] = "Edit expense"; }
+<div class="card">
+    <div class="card-body">
+        <h4 class="card-title">Edit expense</h4>
+        <form asp-action="Update" method="post">
+            <input type="hidden" asp-for="ExpenseId" />
+            <partial name="_Form" />
+            <partial name="_FormButtons" model='("Save expense", false)' />
+        </form>
+    </div>
+</div>

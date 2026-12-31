@@ -13,7 +13,7 @@
             <div class="forecast"><span>Money in this stock</span><strong>@MoneyHelper.Format(Model.TotalCost, Model.Currency)</strong></div>
             <div class="forecast"><span>Last change</span><strong>@Model.LastUpdated.ToString("dd MMM yyyy HH:mm")</strong></div>
             <div class="form-actions">
-                <a asp-action="Index" class="btn btn-light">Cancel</a>
+                <a asp-action="Index" class="btn btn-light" data-cancel>Cancel</a>
                 <a asp-action="Edit" asp-route-id="@Model.ProductId" class="btn btn-primary">Correct stock</a>
             </div>
         </div>

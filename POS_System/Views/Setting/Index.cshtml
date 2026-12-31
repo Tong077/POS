@@ -86,6 +86,10 @@
             <div class="form-group col-md-6"><label for="TelegramToken">Bot token</label><input type="password" id="TelegramToken" name="TelegramToken" class="form-control" autocomplete="new-password" placeholder="@(string.IsNullOrEmpty(saved.TelegramToken) ? "123456:ABC..." : "Saved. Leave empty to keep it")" /><span asp-validation-for="TelegramToken" class="text-danger"></span></div>
             <div class="form-group col-md-6"><label asp-for="TelegramChatId">Chat ID</label><input asp-for="TelegramChatId" class="form-control" autocomplete="off" /><span asp-validation-for="TelegramChatId" class="text-danger"></span></div>
         </div>
+        <div class="form-row align-items-end">
+            <div class="form-group col-md-6"><div class="custom-control custom-checkbox"><input asp-for="DailyReport" class="custom-control-input" /><label asp-for="DailyReport" class="custom-control-label">Send me the sales report every day</label></div></div>
+            <div class="form-group col-md-6"><label asp-for="DailyReportTime">At what time</label><input asp-for="DailyReportTime" type="time" class="form-control" required /><span asp-validation-for="DailyReportTime" class="text-danger"></span></div>
+        </div>
         @if (!string.IsNullOrEmpty(saved.TelegramToken))
         {
             <div class="custom-control custom-checkbox mb-3"><input type="checkbox" class="custom-control-input" id="removeTelegram" name="removeTelegram" value="true" /><label class="custom-control-label" for="removeTelegram">Turn off Telegram and delete the token</label></div>

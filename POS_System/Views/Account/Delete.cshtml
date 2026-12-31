@@ -8,7 +8,7 @@
         <h4 class="card-title">Delete @name?</h4>
         <div class="d-flex align-items-center mb-3" style="gap: 14px;">
             <partial name="_Avatar" model="(Model.ImagePath, name, string.Empty)" />
-            <div><strong>@name</strong><br />@Model.Email, @string.Join(", ", Model.Roles)</div>
+            <div><strong translate="no">@name</strong><br />@Model.Email, @string.Join(", ", Model.Roles)</div>
         </div>
         <p>This person cannot log in any more. A user who has sales cannot be deleted.</p>
         <form asp-action="Delete" method="post">

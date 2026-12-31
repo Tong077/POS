@@ -1,0 +1,12 @@
+@model POS_System.Models.Expense
+@{ ViewData["Title"] = "Delete expense"; }
+<div class="card">
+    <div class="card-body">
+        <h4 class="card-title">Delete this expense?</h4>
+        <p><strong translate="no">@Model.Type, @MoneyHelper.Format(Model.Amount, Model.Currency)</strong><br />@Model.Date.ToString("dd MMM yyyy")</p>
+        <form asp-action="Destroy" method="post">
+            <input type="hidden" asp-for="ExpenseId" />
+            <partial name="_FormButtons" model='("Delete expense", true)' />
+        </form>
+    </div>
+</div>

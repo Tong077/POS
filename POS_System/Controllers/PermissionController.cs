@@ -35,6 +35,7 @@ namespace POS_System.Controllers
             var result = await _permision.AddPermissionAsync(permission);
             if (result)
             {
+                this.Log($"Permission name {permission.Name} added.");
                 this.ToastSuccess("The permission was added.");
                 return RedirectToAction("Index");
             }
@@ -57,9 +58,11 @@ namespace POS_System.Controllers
                 this.ToastError("Please check the form and try again.");
                 return View("Edit", permission);
             }
+            var old = await this.BeforeAsync<Permission>(p => p.PermissionId == permission.PermissionId);
             var result = await _permision.UpdatePermissionAsync(permission);
             if (result)
             {
+                this.Log($"Permission name changed: {old?.Name} → {permission.Name}.");
                 this.ToastSuccess("The permission was updated.");
                 return RedirectToAction("Index");
             }
@@ -82,9 +85,11 @@ namespace POS_System.Controllers
                 this.ToastError("Please check the form and try again.");
                 return View("Delete", permission);
             }
+            var old = await this.BeforeAsync<Permission>(p => p.PermissionId == permission.PermissionId);
             var result = await _permision.DeletePermissionAsync(permission);
             if (result)
             {
+                this.Log($"Permission name {old?.Name} deleted.");
                 this.ToastSuccess("The permission was deleted.");
                 return RedirectToAction("Index");
             }

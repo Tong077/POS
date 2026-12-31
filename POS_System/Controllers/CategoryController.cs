@@ -61,11 +61,26 @@ namespace POS_System.Controllers
             var result = await _categoryRepository.addnew(validCategories);
             if (result)
             {
+                this.Log($"Category added: {string.Join(", ", validCategories.Select(c => c.CategoryName))}.");
                 this.ToastSuccess("The category was added.");
                 return RedirectToAction("Index");
             }
 
             return View("Create", validCategories);
+        }
+
+        // The small "New category" window in the product form
+        [HttpPost]
+        [Authorize(Policy = "Create")]
+        public async Task<IActionResult> QuickAdd([FromBody] Models.DTO.QuickName form)
+        {
+            var name = form?.Name?.Trim();
+            if (string.IsNullOrEmpty(name)) return Json(new { success = false, message = "Please enter the category name." });
+            if (await _categoryRepository.NameExists(name)) return Json(new { success = false, message = $"The category \"{name}\" already exists." });
+            var category = new Category { CategoryName = name };
+            if (!await _categoryRepository.addnew(new List<Category> { category })) return Json(new { success = false, message = "The category was not saved." });
+            this.Log($"Category added: {name}.");
+            return Json(new { success = true, id = category.CategoryId, name });
         }
 
         [HttpGet]
@@ -90,8 +105,10 @@ namespace POS_System.Controllers
                 ModelState.AddModelError("CategoryName", "Another category already uses this name.");
                 return View("Edit", category);
             }
+            var old = await this.BeforeAsync<Category>(c => c.CategoryId == category.CategoryId);
             if (await _categoryRepository.update(category))
             {
+                this.Log($"Category {old?.CategoryName} changed." + ActivityHelper.Changes(("Name", old?.CategoryName, category.CategoryName), ("Description", old?.Description, category.Description)));
                 this.ToastSuccess("The category was updated.");
                 return RedirectToAction("Index");
             }
@@ -109,8 +126,10 @@ namespace POS_System.Controllers
         [Authorize(Policy = "Delete")]
         public async Task<IActionResult> Destroy(Category category)
         {
+            var old = await this.BeforeAsync<Category>(c => c.CategoryId == category.CategoryId);
             if (await _categoryRepository.delete(category))
             {
+                this.Log($"Category {old?.CategoryName} deleted.");
                 this.ToastSuccess("The category was deleted.");
                 return RedirectToAction("Index");
             }

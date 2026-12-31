@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using POS_System.Data;
 using POS_System.Helpers;
+using POS_System.Models;
 using POS_System.Service;
 
 namespace POS_System.Controllers
@@ -38,7 +39,14 @@ namespace POS_System.Controllers
         [HttpPost]
         public async Task<IActionResult> Edit(string id, List<int> permissionIds)
         {
-            if (await _permissionRepository.SetPermissionsAsync(id, permissionIds)) this.ToastSuccess("The permissions were saved.");
+            var old = await _permissionRepository.GetUserPermissionsAsync(id);
+            if (await _permissionRepository.SetPermissionsAsync(id, permissionIds))
+            {
+                var user = await this.BeforeAsync<ApplicationUser>(u => u.Id == id);
+                var now = await _permissionRepository.GetUserPermissionsAsync(id);
+                this.Log($"Permissions of {user?.DisplayUsername} saved." + ActivityHelper.Changes(("Can", string.Join(", ", old.Order()), string.Join(", ", now.Order()))));
+                this.ToastSuccess("The permissions were saved.");
+            }
             else this.ToastError("The user was not found.");
             return RedirectToAction("Index");
         }

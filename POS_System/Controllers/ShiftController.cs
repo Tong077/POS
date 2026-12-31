@@ -40,6 +40,7 @@ namespace POS_System.Controllers
             var (success, error) = await _shift.OpenAsync(UserId, user?.DisplayUsername ?? user?.Email, openingUSD, openingKHR);
             if (!success) { this.ToastError(error!); return RedirectToAction("Index"); }
 
+            this.Log($"Shift opened with {MoneyHelper.Format(openingUSD, "USD")} and {MoneyHelper.Format(openingKHR, "KHR")}.");
             this.ToastSuccess("Shift opened. Have a good day!");
             return RedirectToAction("pos", "Pos");
         }
@@ -50,6 +51,12 @@ namespace POS_System.Controllers
             if (!ModelState.IsValid) { this.ToastError("Please enter valid amounts."); return RedirectToAction("Index"); }
 
             var (success, error, shift) = await _shift.CloseAsync(UserId, countedUSD, countedKHR, note);
+            if (success)
+            {
+                var correct = shift!.CountedUSD == shift.ExpectedUSD && shift.CountedKHR == shift.ExpectedKHR;
+                this.Log("Shift closed. " + (correct ? "The cash is correct." : $"The cash does not match: counted {MoneyHelper.Format(shift.CountedUSD, "USD")} and {MoneyHelper.Format(shift.CountedKHR, "KHR")}, "
+                    + $"should be {MoneyHelper.Format(shift.ExpectedUSD, "USD")} and {MoneyHelper.Format(shift.ExpectedKHR, "KHR")}."), important: !correct);
+            }
             if (!success) this.ToastError(error!);
             else if (shift!.CountedUSD == shift.ExpectedUSD && shift.CountedKHR == shift.ExpectedKHR) this.ToastSuccess("Shift closed. The cash is correct!");
             else this.ToastWarning("Shift closed, but the cash does not match. Please check the difference.");

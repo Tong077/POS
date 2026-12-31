@@ -45,7 +45,7 @@
                         @if (!string.IsNullOrEmpty(item.Product?.Image)) { <img src="@Image.GetUrl(item.Product.Image, "products")" class="thumb" alt="" loading="lazy" /> }
                         else { <span class="thumb"><i class="fa-solid fa-box"></i></span> }
                         <div>
-                            <h5>@name</h5>
+                            <h5 translate="no">@name</h5>
                             <strong class="@(isLow ? "is-low" : "")">@(item.StockQuantity > 0 ? item.StockQuantity.ToString("0.##") + " left" : "Empty")</strong>
                         </div>
                     </div>

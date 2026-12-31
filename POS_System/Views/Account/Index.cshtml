@@ -20,7 +20,7 @@
                     <div class="item-top">
                         <partial name="_Avatar" model='((string?)item.ImagePath, item.DisplayUsername, "medium")' />
                         <div>
-                            <h5>@item.DisplayUsername</h5>
+                            <h5 translate="no">@item.DisplayUsername</h5>
                             @foreach (var role in item.Roles) { <span class="tag @(role == "Admin" ? "good" : "")">@role</span> }
                         </div>
                     </div>

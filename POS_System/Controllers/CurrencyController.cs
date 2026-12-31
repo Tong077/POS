@@ -51,6 +51,7 @@ namespace POS_System.Controllers
             _context.currencies.Add(NewRow("KHR", "USD", Math.Round(1m / currencyDTO.ExchangeRate, 6), currencyDTO.EffectiveDate, false, now));
             await _context.SaveChangesAsync();
 
+            this.Log($"New exchange rate: $1 = {currencyDTO.ExchangeRate:N0} riel, from {currencyDTO.EffectiveDate:dd MMM yyyy HH:mm}.");
             if (currencyDTO.EffectiveDate > now.AddMinutes(1))
                 this.ToastSuccess($"Saved. The new rate starts on {currencyDTO.EffectiveDate:dd MMM yyyy HH:mm}.");
             else
@@ -76,6 +77,7 @@ namespace POS_System.Controllers
 
             CheckRate(exchangeRate);
             if (!ModelState.IsValid) return View("Edit", currency);
+            var old = await this.BeforeAsync<Currency>(c => c.CurrencyId == CurrencyId);
 
             // The opposite row (KHR -> USD) must always match
             var opposite = await _context.currencies.FirstOrDefaultAsync(c => !c.IsBaseRate && c.CurrencyId != CurrencyId
@@ -96,6 +98,7 @@ namespace POS_System.Controllers
             currency.UpdatedAt = DateTime.Now;
             await _context.SaveChangesAsync();
 
+            this.Log("Exchange rate changed." + ActivityHelper.Changes(("$1", old?.ExchangeRate, exchangeRate), ("Starts", old?.EffectiveDate.ToString("dd MMM yyyy HH:mm"), effectiveDate.ToString("dd MMM yyyy HH:mm"))));
             this.ToastSuccess($"The rate was updated: $1 = {exchangeRate:N0} riel.");
             return RedirectToAction("Index");
         }

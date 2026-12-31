@@ -30,7 +30,7 @@
                     <div class="item-top">
                         <span class="thumb tint-@(item.SupplierId % 4)"><i class="fa-solid fa-truck"></i></span>
                         <div>
-                            <h5>@item.SupplierName</h5>
+                            <h5 translate="no">@item.SupplierName</h5>
                             <a class="item-phone" href="@Url.Action("Index", "Product", new { q = item.SupplierName })">@count product@(count == 1 ? "" : "s")</a>
                         </div>
                     </div>

@@ -12,6 +12,7 @@ namespace POS_System.Models
         [ForeignKey("Product")]
         public int? ProductID { get; set; }
         public decimal? Quantity { get; set; }
+        public decimal RefundedQuantity { get; set; }
         public decimal? TotalAmount { get; set; }
         public decimal? Price { get; set; }
         public decimal? CostPrice { get; set; } // cost of 1 item in the sale currency, saved for profit

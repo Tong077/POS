@@ -77,7 +77,18 @@ namespace POS_System.Service
             return await entityConntext.products
                 .Include(x => x.Category) 
                 .Include(x => x.Supplier)
+                .Include(x => x.Images!.OrderBy(i => i.SortOrder))
                 .FirstOrDefaultAsync(x => x.ProductId == productId);
+        }
+
+        public async Task<Dictionary<int, List<string>>> GetMoreImagesAsync(IEnumerable<int> productIds)
+        {
+            var ids = productIds.ToList();
+            var images = await entityConntext.ProductImages.AsNoTracking()
+                .Where(i => ids.Contains(i.ProductId))
+                .OrderBy(i => i.SortOrder)
+                .ToListAsync();
+            return images.GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => g.Select(i => i.FileName).ToList());
         }
 
         public async Task<bool> BarcodeExists(string barcode, int exceptProductId)

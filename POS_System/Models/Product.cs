@@ -33,6 +33,9 @@ namespace POS_System.Models
 
         public Inventory? Inventory { get; set; }
 
+        // More pictures, without the main one (Image)
+        public List<ProductImage>? Images { get; set; }
+
 
       
         public ICollection<SaleDetail>? SaleDetails { get; set; }

@@ -19,7 +19,7 @@
 <header class="top-bar">
     <a asp-controller="Home" asp-action="Index" class="brand">
         @if (Setting.Get().Logo is string logo) { <img src="@Image.GetUrl(logo, "shop")" alt="" /> }
-        <span>@Setting.Get().ShopName</span>
+        <span translate="no">@Setting.Get().ShopName</span>
     </a>
 
     @if (canView)
@@ -39,6 +39,8 @@
         {
             <a asp-controller="Currency" asp-action="Index" class="top-rate" title="Exchange rate today">$1 = @rate.Value.ToString("N0") ៛</a>
         }
+        @if (Context.Request.Cookies["lang"] == "km") { <button type="button" class="tool lang" data-lang="en" translate="no" lang="en" title="English">EN</button> }
+        else { <button type="button" class="tool lang" data-lang="km" translate="no" lang="km" title="ភាសាខ្មែរ">ខ្មែរ</button> }
         @if (canView)
         {
             <button type="button" class="tool" data-open-search aria-label="Search the shop" title="Search the shop (Ctrl K)"><i class="icon-magnifier"></i></button>
@@ -57,7 +59,7 @@
                 <partial name="_Avatar" model="(user?.ImagePath, name, string.Empty)" />
             </button>
             <div class="dropdown-menu dropdown-menu-right top-menu small-menu">
-                <strong>@name</strong>
+                <strong translate="no">@name</strong>
                 <a asp-controller="Account" asp-action="Profile" asp-route-id="@user?.Id"><i class="icon-user"></i>My profile</a>
                 <form asp-action="Logout" asp-controller="Account" method="post"><button type="submit"><i class="icon-logout"></i>Log out</button></form>
             </div>

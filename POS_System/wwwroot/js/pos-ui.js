@@ -144,7 +144,7 @@ function setupFields(root) {
     });
 
     // Show the chosen file name
-    root.querySelectorAll('.custom-file-input').forEach(function (input) {
+    root.querySelectorAll('.custom-file-input:not([multiple])').forEach(function (input) {
         input.addEventListener('change', function () {
             if (input.files.length) input.nextElementSibling.innerText = input.files.length > 1 ? input.files.length + ' pictures' : input.files[0].name;
         });
@@ -160,6 +160,7 @@ function setupFields(root) {
         });
     });
 
+    root.querySelectorAll('[data-pictures]').forEach(setupPictures);
     root.querySelectorAll('[data-library]').forEach(button => button.addEventListener('click', () => openLibrary(button)));
     root.querySelectorAll('form[data-steps]').forEach(setupSteps);
 }
@@ -223,11 +224,72 @@ function setupSteps(form) {
     show(Math.max(0, steps.findIndex(s => s.querySelector('.input-validation-error, .field-validation-error')))); // the server found a mistake
 }
 
-// "Choose from pictures": shows the uploaded pictures under the button
+// The pictures of one product: add many, choose the main one, remove. The first one is the main picture.
+// The form sends "pictures" (the order) and "files" (the new ones). "new:0" is the first new file.
+const pictureTools = new WeakMap();
+function setupPictures(box) {
+    const input = box.querySelector('input[type="file"]'), list = box.querySelector('.upload-list'), max = +box.dataset.max;
+    const preview = document.getElementById(box.dataset.preview);
+    const MAX_SIZE = 5 * 1024 * 1024, MAX_TOGETHER = 25 * 1024 * 1024; // the server refuses a very big form
+    let items = JSON.parse(box.dataset.items || '[]'); // { file: name, url } or { upload: File, url }
+
+    function draw() {
+        const files = new DataTransfer();
+        list.replaceChildren(...items.map(function (item, i) {
+            const card = document.createElement('div');
+            card.className = 'upload-item' + (i === 0 ? ' main' : '');
+            let value = item.file;
+            if (item.upload) { value = 'new:' + files.files.length; files.items.add(item.upload); }
+            card.innerHTML = `<img src="${escapeHtml(item.url)}" alt="Picture ${i + 1}">
+                <input type="hidden" name="pictures" value="${escapeHtml(value)}">
+                ${i === 0 ? '<em>Main picture</em>' : '<button type="button" class="make-main">Make main</button>'}
+                <button type="button" class="remove" aria-label="Remove picture ${i + 1}" title="Remove"><i class="fa-solid fa-xmark"></i></button>`;
+            card.querySelector('.remove').addEventListener('click', () => change(items.filter(p => p !== item)));
+            card.querySelector('.make-main')?.addEventListener('click', () => change([item, ...items.filter(p => p !== item)]));
+            return card;
+        }));
+        list.insertAdjacentHTML('beforeend', '<input type="hidden" name="picturesReady" value="true">');
+        input.files = files.files;
+        preview.hidden = items.length === 0;
+        if (items.length) preview.src = items[0].url;
+        box.dispatchEvent(new Event('pictures-changed'));
+    }
+    function change(now) {
+        items = now;
+        draw();
+        list.dispatchEvent(new Event('input', { bubbles: true })); // the drawer knows something changed
+    }
+    function add(more) {
+        const free = max - items.length;
+        if (more.length > free) notify('warning', 'One product can have ' + max + ' pictures.');
+        if (free > 0 && more.length) change([...items, ...more.slice(0, free)]);
+    }
+
+    input.addEventListener('change', function () {
+        const good = [], problems = [];
+        let size = items.reduce((sum, p) => sum + (p.upload ? p.upload.size : 0), 0);
+        for (const file of input.files) {
+            if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) problems.push(file.name + ': only JPG, PNG, GIF or WEBP.');
+            else if (file.size > MAX_SIZE) problems.push(file.name + ': bigger than 5MB.');
+            else if (size + file.size > MAX_TOGETHER) problems.push(file.name + ': too many big pictures together. Save first, then add more.');
+            else { size += file.size; good.push({ upload: file, url: URL.createObjectURL(file) }); }
+        }
+        if (problems.length) notify('warning', problems.slice(0, 3).join(' '));
+        draw(); // puts the earlier files back
+        add(good);
+    });
+    pictureTools.set(box, {
+        has: file => items.some(p => p.file === file),
+        toggle: (file, url) => items.some(p => p.file === file) ? change(items.filter(p => p.file !== file)) : add([{ file, url }])
+    });
+    draw();
+}
+
+// "Choose from pictures": shows the uploaded pictures under the button. Click to add, click again to take away
 async function openLibrary(button) {
-    const old = button.parentElement.querySelector('.library');
+    const parent = button.closest('[data-pictures]'), old = parent.querySelector('.library');
     if (old) { old.remove(); return; }
-    const box = document.createElement('div');
+    const box = document.createElement('div'), tools = pictureTools.get(parent);
     box.className = 'library';
     button.after(box);
     box.textContent = 'Loading...';
@@ -239,20 +301,109 @@ async function openLibrary(button) {
     } catch {
         box.textContent = 'The pictures could not be loaded.';
     }
+    const mark = () => box.querySelectorAll('[data-file]').forEach(b => b.setAttribute('aria-pressed', tools.has(b.dataset.file)));
+    mark();
+    parent.addEventListener('pictures-changed', mark);
     box.addEventListener('click', function (e) {
         const item = e.target.closest('[data-file]');
-        if (!item) return;
-        const input = document.getElementById(button.dataset.targetInput), image = document.getElementById(button.dataset.preview);
-        input.value = item.dataset.file;
-        input.dispatchEvent(new Event('input', { bubbles: true })); // the drawer knows something changed
-        image.src = item.querySelector('img').src;
-        image.hidden = false;
-        const file = button.parentElement.querySelector('input[type="file"]');
-        file.value = '';
-        file.nextElementSibling.innerText = 'Choose file';
-        box.remove();
+        if (item) tools.toggle(item.dataset.file, item.querySelector('img').getAttribute('src'));
     });
 }
+
+// A small window that adds something new without leaving the page. Gives back the saved item, or null.
+// Next to a select: <div class="with-add"><select ...></select><button data-quick-add="category" data-url="/Category/QuickAdd">
+const quickKinds = {
+    category: { title: 'New category', fields: [['name', 'Category name', 'text', true]] },
+    supplier: { title: 'New supplier', fields: [['name', 'Supplier name', 'text', true], ['phone', 'Phone', 'tel']] },
+    product: {
+        title: 'New product',
+        fields: [['name', 'Product name', 'text', true], ['barcode', 'Barcode', 'scan'], ['price', 'Selling price', 'number', true], ['currency', 'Currency', ['USD', 'KHR']]],
+        stock: [['quantity', 'How many do you have?', 'number', true], ['cost', 'Cost of 1 item', 'number']]
+    }
+};
+window.quickAdd = function (kind, url, start = {}, withStock = false) {
+    const { title, fields, stock } = quickKinds[kind], box = document.createElement('dialog');
+    box.className = 'add-window';
+    box.setAttribute('aria-label', title);
+    box.innerHTML = `<form novalidate><h4>${title}</h4><div class="add-fields">${[...fields, ...(withStock ? stock : [])].map(([name, label, type, required]) =>
+        `<div class="add-field"><label for="add-${name}">${label}${required ? ' <span class="required-star" style="color:red">*</span>' : ''}</label>${Array.isArray(type)
+            ? `<select id="add-${name}" name="${name}" class="form-control">${type.map(o => `<option>${o}</option>`).join('')}</select>`
+            : (type === 'scan' ? `<button type="button" class="btn btn-soft scan-in" data-scan="#add-${name}" aria-label="Scan with the camera"><i class="fa-solid fa-camera"></i></button>` : '') + `<input id="add-${name}" name="${name}" type="${type === 'scan' ? 'text' : type}" class="form-control" ${type === 'number' ? 'min="0" step="any" inputmode="decimal"' : 'maxlength="200"'} value="${escapeHtml(start[name] ?? '')}" autocomplete="off">`}</div>`).join('')}</div>
+        <p class="add-error" role="alert"></p>
+        <div class="add-buttons"><button type="button" class="btn btn-light">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>`;
+    return new Promise(function (resolve) {
+        const form = box.querySelector('form'), error = box.querySelector('.add-error'), save = box.querySelector('[type=submit]');
+        let saved = null;
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (save.disabled) return;
+            const empty = [...fields, ...(withStock ? stock : [])].find(([name, , , required]) => required && !form.elements[name].value.trim());
+            const wrong = empty ? form.elements[empty[0]] : [...form.elements].find(f => f.type === 'number' && !f.validity.valid);
+            if (wrong) { error.textContent = empty ? 'Please fill in: ' + empty[1] : 'Please check the numbers.'; wrong.focus(); return; }
+            const data = { ...start };
+            for (const [name, , type] of [...fields, ...(withStock ? stock : [])]) {
+                const value = form.elements[name].value.trim();
+                data[name] = type === 'number' ? (value === '' ? null : +value) : value;
+            }
+            save.disabled = true;
+            const result = await postJson(url, data);
+            save.disabled = false;
+            if (!result.success) { error.textContent = result.message; return; }
+            saved = result;
+            box.close();
+            notify(result.warning ? 'warning' : 'success', result.warning || result.name + ' was added.');
+        });
+        box.querySelector('.btn-light').addEventListener('click', () => box.close());
+        box.addEventListener('keydown', e => e.stopPropagation()); // Escape closes only this window, not the form behind it
+        box.addEventListener('close', () => { box.remove(); resolve(saved); });
+        document.body.append(box);
+        box.showModal();
+        [...form.elements].find(f => f.name && !f.value).focus();
+    });
+};
+document.addEventListener('click', async function (e) {
+    const button = e.target.closest('[data-quick-add]');
+    if (!button) return;
+    const select = button.closest('.with-add').querySelector('select');
+    const item = await quickAdd(button.dataset.quickAdd, button.dataset.url);
+    if (!item) { button.focus(); return; }
+    // The other rows of the same form can choose it too
+    const last = name => name.split('.').pop();
+    select.form.querySelectorAll('select').forEach(s => { if (last(s.name) === last(select.name)) s.add(new Option(item.name, item.id)); });
+    select.value = item.id;
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    select.focus();
+});
+
+// Look at all pictures of a product. Usage: <button data-gallery='["url", "url"]' data-title="Name">
+document.addEventListener('click', function (e) {
+    const opener = e.target.closest('[data-gallery]');
+    if (!opener) return;
+    const urls = JSON.parse(opener.dataset.gallery), box = document.createElement('dialog');
+    let now = 0;
+    box.className = 'gallery';
+    box.setAttribute('aria-label', 'Pictures of ' + opener.dataset.title);
+    box.innerHTML = `<div class="gallery-head"><h4>${escapeHtml(opener.dataset.title)}</h4><button type="button" class="btn btn-light" data-close>Close</button></div>
+        <img class="gallery-big" alt="">
+        ${urls.length > 1 ? `<div class="gallery-row">${urls.map((url, i) => `<button type="button" data-index="${i}" aria-label="Picture ${i + 1}"><img src="${escapeHtml(url)}" alt=""></button>`).join('')}</div>` : ''}`;
+    const show = function (i) {
+        now = (i + urls.length) % urls.length;
+        box.querySelector('.gallery-big').src = urls[now];
+        box.querySelectorAll('[data-index]').forEach((b, n) => b.setAttribute('aria-pressed', n === now));
+    };
+    box.addEventListener('click', function (event) {
+        const small = event.target.closest('[data-index]');
+        if (small) show(+small.dataset.index);
+        else if (event.target === box || event.target.closest('[data-close]')) box.close();
+    });
+    box.addEventListener('keydown', event => { if (event.key === 'ArrowRight') show(now + 1); if (event.key === 'ArrowLeft') show(now - 1); });
+    box.addEventListener('close', () => { box.remove(); opener.focus(); });
+    document.body.append(box);
+    show(0);
+    box.showModal();
+});
 
 // Simple error text under the field, in place of the small browser message
 function errorText(input) {
@@ -429,4 +580,34 @@ onPageReady(function () {
     };
     document.addEventListener('input', e => { if (e.target.closest('#shop')) draw(); });
     draw();
+});
+
+// 4.5, 'USD' -> $4.50
+window.formatMoney = (amount, currency) => currency === 'KHR'
+    ? Math.round(amount).toLocaleString('en-US') + ' ៛'
+    : '$' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// Buttons that fill a field. Usage: <div data-pick="Type"><button type="button" value="Rent">Rent</button></div>
+document.addEventListener('click', function (e) {
+    const button = e.target.closest('[data-pick] button');
+    if (!button) return;
+    const input = document.getElementById(button.parentElement.dataset.pick);
+    input.value = button.value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const next = input.form.querySelector('.big-input');
+    if (next) next.focus();
+});
+
+// The debt form (Views/Customer/Details.cshtml): what is left after this payment
+function debtLeft(form) {
+    const currency = form.elements.currency.value, all = +form.dataset[currency.toLowerCase()], paid = +form.elements.amount.value || 0;
+    const left = Math.round((all - paid) * 100) / 100;
+    form.querySelector('[role=status]').textContent = !paid ? '' : left < 0 ? 'More than the debt' : left === 0 ? 'Everything is paid' : 'Still owes ' + formatMoney(left, currency);
+}
+document.addEventListener('input', e => { const form = e.target.closest('form[data-debt]'); if (form) debtLeft(form); });
+document.addEventListener('click', function (e) {
+    const form = e.target.closest('[data-all]') && e.target.closest('form[data-debt]');
+    if (!form) return;
+    form.elements.amount.value = form.dataset[form.elements.currency.value.toLowerCase()];
+    form.elements.amount.dispatchEvent(new Event('input', { bubbles: true }));
 });

@@ -26,7 +26,10 @@ namespace POS_System.Models
         public decimal PaidUSD { get; set; }
         public decimal PaidKHR { get; set; }
         public decimal ChangeAmount { get; set; }   // in the sale currency
+        public decimal Debt { get; set; }           // what the customer still has to pay
 
+        public decimal RefundedAmount { get; set; } // with tax. All items refunded = Status is Refunded
+        public decimal RefundedTax { get; set; }
         [MaxLength(20)]
         public string Status { get; set; } = SaleStatus.Completed;
         public DateTime? RefundedAt { get; set; }
@@ -53,6 +56,13 @@ namespace POS_System.Models
     {
         public const string Completed = "Completed";
         public const string Refunded = "Refunded";
+    }
+
+    public static class PaymentMethod
+    {
+        public const string Debt = "Debt";
+        public static readonly string[] All = { "Cash", "KHQR", "Card", Debt };
+        public static string Name(string? method) => method == Debt ? "Pay later" : method ?? "";
     }
 
 }

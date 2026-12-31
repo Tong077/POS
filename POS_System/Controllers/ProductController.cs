@@ -40,7 +40,9 @@ namespace POS_System.Controllers
             ViewBag.Low = low;
             if (category != null) products = products.Where(p => (p.Category?.CategoryId ?? p.CategoryId) == category).ToList();
             if (low) products = products.Where(p => (p.StockQuantity ?? 0) <= lowLevel).ToList();
-            return View("Index", this.ToPage(products, p => $"{p.ProductName} {p.Barcode} {p.Description} {p.Category?.CategoryName} {p.Supplier?.SupplierName}"));
+            var page = this.ToPage(products, p => $"{p.ProductName} {p.Barcode} {p.Description} {p.Category?.CategoryName} {p.Supplier?.SupplierName}");
+            ViewBag.MoreImages = await _product.GetMoreImagesAsync(page.Select(p => p.ProductId));
+            return View("Index", page);
         }
 
         [HttpGet]
@@ -52,21 +54,54 @@ namespace POS_System.Controllers
 
         [HttpPost]
         [Authorize(Policy = "Create")]
-        public async Task<IActionResult> Store(Product product, IFormFile? file, string? libraryImage)
+        public async Task<IActionResult> Store(Product product, List<IFormFile> files, List<string> pictures, bool picturesReady)
         {
             var newProduct = new Product();
             CopyForm(product, newProduct);
+            await SavePictures(newProduct, files, pictures, picturesReady);
             await ValidateProduct(newProduct);
-            if (!ModelState.IsValid) return await FormView("Create", product);
-            if (!await SaveImage(newProduct, file, libraryImage)) return await FormView("Create", product);
+            if (!ModelState.IsValid) return await FormView("Create", newProduct);
 
             if (await _product.Create(newProduct))
             {
+                this.Log($"Product {newProduct.ProductName} added. Price: {MoneyHelper.Format(newProduct.Price, newProduct.Currency)}.");
                 this.ToastSuccess($"{newProduct.ProductName} was added. Now add its stock and cost.");
                 return RedirectToAction("Create", "Inventory", new { productId = newProduct.ProductId });
             }
             this.ToastError("The product was not saved.");
-            return await FormView("Create", product);
+            return await FormView("Create", newProduct);
+        }
+
+        // The small "New product" window on the Sell page and in the stock form
+        [HttpPost]
+        [Authorize(Policy = "Create")]
+        public async Task<IActionResult> QuickAdd([FromBody] Models.DTO.QuickProduct form)
+        {
+            if (form == null || !ModelState.IsValid) return Json(new { success = false, message = "Please check the numbers and try again." });
+            var product = new Product
+            {
+                ProductName = form.Name?.Trim(),
+                Barcode = string.IsNullOrWhiteSpace(form.Barcode) ? null : form.Barcode.Trim(),
+                Price = form.Price,
+                Currency = form.Currency,
+                CategoryId = form.CategoryId
+            };
+            if (product.Barcode?.Length > 64) ModelState.AddModelError("Barcode", "The barcode is too long.");
+            if (form.Price < 0 || form.Cost < 0 || form.Quantity < 0) ModelState.AddModelError("Price", "The numbers cannot be less than 0.");
+            await ValidateProduct(product);
+            var error = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault();
+            if (error != null) return Json(new { success = false, message = error });
+            if (!await _product.Create(product)) return Json(new { success = false, message = "The product was not saved." });
+
+            string? warning = null;
+            var stock = form.Quantity ?? 0;
+            if (stock > 0)
+            {
+                var (saved, problem) = await _inventory.IncreaseStock(new() { (product.ProductId, stock, form.Cost ?? 0, product.Currency!, DateTime.Now) });
+                if (!saved) { stock = 0; warning = "The product was added, but not its stock. " + problem; }
+            }
+            this.Log($"Product {product.ProductName} added. Price: {MoneyHelper.Format(product.Price, product.Currency)}." + (stock > 0 ? $" Stock: {stock:0.##}." : ""));
+            return Json(new { success = true, warning, id = product.ProductId, name = product.ProductName, barcode = product.Barcode, price = product.Price, currency = product.Currency, category = product.CategoryId, stock, image = (string?)null });
         }
 
         [HttpGet]
@@ -80,22 +115,30 @@ namespace POS_System.Controllers
 
         [HttpPost]
         [Authorize(Policy = "Update")]
-        public async Task<IActionResult> Update(int productId, Product product, IFormFile? file, string? libraryImage, bool removeImage)
+        public async Task<IActionResult> Update(int productId, Product product, List<IFormFile> files, List<string> pictures, bool picturesReady)
         {
             var existpro = await _product.GetById(productId);
             if (existpro == null) return NotFound();
 
+            var old = await this.BeforeAsync<Product>(p => p.ProductId == productId);
+            var oldPictures = Pictures(existpro);
             CopyForm(product, existpro);
+            // A picture that is taken away from the product stays on the Pictures page
+            await SavePictures(existpro, files, pictures, picturesReady);
             await ValidateProduct(existpro);
             if (!ModelState.IsValid) return await FormView("Edit", existpro);
 
-            var oldImage = existpro.Image;
-            if (removeImage) existpro.Image = null;
-            if (!await SaveImage(existpro, file, libraryImage)) return await FormView("Edit", existpro);
-
             await _product.update(existpro);
-            // A picture changed to another one from the library stays in the library
-            if (oldImage != existpro.Image && string.IsNullOrEmpty(libraryImage)) await _image.DeleteAsync(oldImage, ImageFolder.Products);
+            var oldCategory = await this.BeforeAsync<Category>(c => c.CategoryId == old!.CategoryId);
+            var newCategory = await this.BeforeAsync<Category>(c => c.CategoryId == existpro.CategoryId);
+            var oldSupplier = await this.BeforeAsync<Supplier>(s => s.SupplierId == old!.SupplierId);
+            var newSupplier = await this.BeforeAsync<Supplier>(s => s.SupplierId == existpro.SupplierId);
+            this.Log($"Product {old!.ProductName} changed." + ActivityHelper.Changes(("Name", old.ProductName, existpro.ProductName),
+                ("Price", MoneyHelper.Format(old.Price, old.Currency), MoneyHelper.Format(existpro.Price, existpro.Currency)),
+                ("Barcode", old.Barcode, existpro.Barcode), ("Category", oldCategory?.CategoryName, newCategory?.CategoryName),
+                ("Supplier", oldSupplier?.SupplierName, newSupplier?.SupplierName), ("Description", old.Description, existpro.Description),
+                ("On the Sell screen", old.IsActive, existpro.IsActive))
+                + (oldPictures.SequenceEqual(Pictures(existpro)) ? "" : " Pictures changed."));
             this.ToastSuccess($"{existpro.ProductName} was updated.");
             return RedirectToAction("Index");
         }
@@ -119,7 +162,7 @@ namespace POS_System.Controllers
 
             if (await _product.delete(product))
             {
-                await _image.DeleteAsync(product.Image, ImageFolder.Products);
+                foreach (var picture in Pictures(product)) await _image.DeleteAsync(picture, ImageFolder.Products);
                 this.ToastSuccess($"{product.ProductName} was deleted.");
             }
             else
@@ -151,21 +194,38 @@ namespace POS_System.Controllers
                 ModelState.AddModelError("Barcode", "Another product already uses this barcode.");
         }
 
-        private async Task<bool> SaveImage(Product product, IFormFile? file, string? libraryImage)
+        // The main picture first, then the others
+        private static List<string> Pictures(Product product) =>
+            new[] { product.Image }.Concat(product.Images?.Select(i => i.FileName) ?? Enumerable.Empty<string>())
+                .Where(name => !string.IsNullOrEmpty(name)).Select(name => name!).ToList();
+
+        // pictures = all pictures in the right order: a file name that is already uploaded, or "new:0" for files[0].
+        // New files are saved also when another field is wrong, so nobody has to choose them again.
+        private async Task SavePictures(Product product, List<IFormFile> files, List<string> pictures, bool picturesReady)
         {
-            if (file == null || file.Length == 0)
+            // Without the script there is no list: keep the old pictures and add the new files
+            if (!picturesReady) pictures = Pictures(product).Concat(files.Select((_, i) => $"new:{i}")).ToList();
+            if (pictures.Count > ProductImage.MaxPictures)
+                ModelState.AddModelError("Image", $"One product can have {ProductImage.MaxPictures} pictures. The others were not saved.");
+
+            var names = new List<string>();
+            foreach (var picture in pictures.Take(ProductImage.MaxPictures))
             {
-                if (_image.Exists(libraryImage, ImageFolder.Products)) product.Image = Path.GetFileName(libraryImage);
-                return true;
+                if (picture.StartsWith("new:"))
+                {
+                    if (!int.TryParse(picture[4..], out var index) || index < 0 || index >= files.Count) continue;
+                    var (fileName, error) = await _image.UploadAsync(files[index], ImageFolder.Products);
+                    if (error == null) names.Add(fileName!);
+                    else ModelState.AddModelError("Image", $"{files[index].FileName}: {error}");
+                }
+                else if (_image.Exists(picture, ImageFolder.Products)) names.Add(Path.GetFileName(picture));
             }
-            var (fileName, error) = await _image.UploadAsync(file, ImageFolder.Products);
-            if (error != null)
-            {
-                ModelState.AddModelError("Image", error);
-                return false;
-            }
-            product.Image = fileName;
-            return true;
+            names = names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+            product.Image = names.FirstOrDefault();
+            product.Images ??= new List<ProductImage>();
+            product.Images.Clear();
+            product.Images.AddRange(names.Skip(1).Select((name, i) => new ProductImage { FileName = name, SortOrder = i + 1 }));
         }
 
         // For "You earn ... on each one" under the price
@@ -186,6 +246,7 @@ namespace POS_System.Controllers
         {
             ViewBag.Category = new SelectList(await _cateogy.GetAll(), "CategoryId", "CategoryName", product.CategoryId);
             ViewBag.Supplier = new SelectList(await _supplier.GetAll(), "SupplierId", "SupplierName", product.SupplierId);
+            ViewBag.Pictures = Pictures(product).Select(name => new { file = name, url = _image.GetUrl(name, ImageFolder.Products) }).ToList();
             await SetCost(product.ProductId);
             return View(view, product);
         }

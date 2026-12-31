@@ -31,8 +31,8 @@
                         @if (!string.IsNullOrEmpty(item.Image)) { <img src="@Image.GetUrl(item.Image, "products")" class="thumb" alt="" loading="lazy" /> }
                         else { <span class="thumb"><i class="fa-solid fa-box"></i></span> }
                         <div>
-                            <h5>@item.ProductName</h5>
-                            <span class="item-phone">@item.SupplierName</span>
+                            <h5 translate="no">@item.ProductName</h5>
+                            <span class="item-phone" translate="no">@item.SupplierName</span>
                         </div>
                     </div>
                     <div class="item-stock @level"><span>@text</span></div>

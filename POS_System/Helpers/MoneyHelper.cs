@@ -16,6 +16,6 @@ namespace POS_System.Helpers
             Math.Round(amount, currency == "KHR" ? 0 : 2, MidpointRounding.AwayFromZero);
 
         public static string Format(decimal? amount, string? currency) =>
-            currency == "KHR" ? $"{amount ?? 0:N0} ៛" : $"${amount ?? 0:N2}";
+            currency == "KHR" ? $"{amount ?? 0:N0} ៛" : amount < 0 ? $"-${-amount:N2}" : $"${amount ?? 0:N2}";
     }
 }

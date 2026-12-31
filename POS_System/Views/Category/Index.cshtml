@@ -26,7 +26,7 @@
                 var count = counts.GetValueOrDefault(item.CategoryId);
                 <article class="item-card">
                     <a class="category-tile tint-@(order.IndexOf(item.CategoryId) % 4)" href="@Url.Action("Index", "Product", new { category = item.CategoryId })">
-                        <strong>@item.CategoryName</strong>
+                        <strong translate="no">@item.CategoryName</strong>
                         <span>@count product@(count == 1 ? "" : "s")<i class="fa-solid fa-chevron-right"></i></span>
                     </a>
                     <p class="item-info">@item.Description</p>

@@ -1,0 +1,39 @@
+@model POS_System.Models.Expense
+@{ var hasShift = (bool)ViewBag.HasShift; }
+<div class="form-group">
+    <label asp-for="Type">What did you pay for? <span class="required-star" style="color:red">*</span></label>
+    <input asp-for="Type" class="form-control" maxlength="60" autocomplete="off" required />
+    <span asp-validation-for="Type" class="text-danger"></span>
+    <div class="pick-chips" data-pick="Type">
+        @foreach (string type in ViewBag.Types) { <button type="button" class="chip" value="@type">@type</button> }
+    </div>
+</div>
+<div class="form-row">
+    <div class="form-group col-7">
+        <label asp-for="Amount">Amount <span class="required-star" style="color:red">*</span></label>
+        <input type="number" id="Amount" name="Amount" class="form-control big-input" min="0.01" step="any" inputmode="decimal" value="@(Model.Amount > 0 ? Model.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "")" required />
+        <span asp-validation-for="Amount" class="text-danger"></span>
+    </div>
+    <div class="form-group col-5">
+        <label asp-for="Currency">Currency</label>
+        <select asp-for="Currency" class="form-control big-input"><option value="USD">$ USD</option><option value="KHR">៛ KHR</option></select>
+        <span asp-validation-for="Currency" class="text-danger"></span>
+    </div>
+</div>
+<div class="form-group">
+    <label asp-for="Date">Date</label>
+    <input type="date" id="Date" name="Date" class="form-control" value="@Model.Date.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+    <span asp-validation-for="Date" class="text-danger"></span>
+</div>
+<div class="form-group">
+    <label asp-for="Note">Note</label>
+    <input asp-for="Note" class="form-control" maxlength="200" autocomplete="off" />
+    <span asp-validation-for="Note" class="text-danger"></span>
+</div>
+@if (hasShift || Model.CashShiftId != null)
+{
+    <div class="custom-control custom-checkbox mb-3">
+        <input type="checkbox" class="custom-control-input" id="fromDrawer" name="fromDrawer" value="true" checked="@(Model.CashShiftId != null)" />
+        <label class="custom-control-label" for="fromDrawer">I took this cash from the cash drawer</label>
+    </div>
+}

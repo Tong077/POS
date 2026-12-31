@@ -1,0 +1,54 @@
+@model X.PagedList.IPagedList<POS_System.Models.Expense>
+@{
+    ViewData["Title"] = "Expenses";
+    var show = (string?)ViewBag.Show;
+    var edit = await Me.CanAsync("Update");
+    var delete = await Me.CanAsync("Delete");
+}
+<div class="table-head">
+    <div>
+        <h4 class="page-title">Expenses</h4>
+        <p class="page-help">Money the shop pays, like rent, electricity and staff.</p>
+    </div>
+    <div class="table-buttons">
+        <partial name="_Export" model='"expenses"' />
+        <a asp-action="Create" class="btn btn-primary"><i class="fa-solid fa-plus mr-2"></i>Add expense</a>
+    </div>
+</div>
+<div class="filters">
+    <partial name="_TableSearch" model="Model" />
+    <nav class="category-chips" aria-label="Show only">
+        <a href="@Url.Action("Index")" class="chip @(show is not ("last" or "all") ? "active" : "")">This month</a>
+        <a href="@Url.Action("Index", new { show = "last" })" class="chip @(show == "last" ? "active" : "")">Last month</a>
+        <a href="@Url.Action("Index", new { show = "all" })" class="chip @(show == "all" ? "active" : "")">All</a>
+    </nav>
+</div>
+<div data-list>
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_EmptyTable" model='("fa-money-bill-transfer", "No expenses here yet.")' /></div>
+    }
+    else
+    {
+        <div class="facts"><div><span>Total</span><strong>@MoneyHelper.Format((decimal)ViewBag.Total, "USD")</strong><small>@(show == "all" ? "All days" : ((DateTime)ViewBag.Month).ToString("MMM yyyy"))</small></div></div>
+        <div class="row-list">
+            @foreach (var item in Model)
+            {
+                <article class="row-card">
+                    <span class="row-icon tint-1"><i class="fa-solid fa-money-bill-transfer"></i></span>
+                    <div class="row-main">
+                        <strong>@item.Type</strong>
+                        <small><span>@item.Date.ToString("dd MMM yyyy")</span><span translate="no">@(string.IsNullOrEmpty(item.CashierName) ? "" : " · " + item.CashierName)@(string.IsNullOrEmpty(item.Note) ? "" : " · " + item.Note)</span></small>
+                        @if (item.CashShiftId != null) { <span class="tag">From the cash drawer</span> }
+                    </div>
+                    <div class="row-side"><strong class="amount">@MoneyHelper.Format(item.Amount, item.Currency)</strong></div>
+                    <div class="row-buttons">
+                        @if (edit) { <a class="btn btn-soft" asp-action="Edit" asp-route-id="@item.ExpenseId" aria-label="Edit @item.Type">Edit</a> }
+                        @if (delete) { <a class="btn btn-soft red" asp-action="Delete" asp-route-id="@item.ExpenseId" aria-label="Delete @item.Type">Delete</a> }
+                    </div>
+                </article>
+            }
+        </div>
+        <partial name="_Pager" model="Model" />
+    }
+</div>

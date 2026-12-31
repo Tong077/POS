@@ -15,6 +15,7 @@ builder.Services.AddControllersWithViews(options =>
 {
     // Every POST form must come from our own pages
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add<POS_System.Helpers.ActivityFilter>(); // writes the Activity log
 });
 builder.Services.AddMemoryCache();
 
@@ -31,6 +32,7 @@ builder.Services.AddScoped<ISupplierRepository, SupplierService>();
 builder.Services.AddScoped<IInventoryRepository, InventoryService>();
 builder.Services.AddScoped<ICashShiftRepository, CashShiftService>();
 builder.Services.AddScoped<IPosRepository, PosService>();
+builder.Services.AddScoped<IDebtRepository, DebtService>();
 builder.Services.AddScoped<ISettingRepository, SettingService>();
 builder.Services.AddScoped<IImageRepository, ImageService>();
 builder.Services.AddScoped<ISmartRepository, SmartService>();
@@ -43,6 +45,9 @@ builder.Services.AddScoped<ICurrencyRepository, CurrencyService>();
 builder.Services.AddScoped<ICurrentUserRepository, CurrentUserService>();
 builder.Services.AddScoped<ISearchRepository, SearchService>();
 builder.Services.AddScoped<IExportRepository, ExportService>();
+builder.Services.AddScoped<IActivityRepository, ActivityService>();
+builder.Services.AddScoped<IReportRepository, ReportService>();
+builder.Services.AddHostedService<DailyReportService>(); // the report of the day on Telegram
 builder.Services.AddScoped<IApplicationRoleRepository, ApplicationRoleService>();
 builder.Services.AddScoped<IApplyPermissionRepository, ApplyPermissionService>();
 builder.Services.AddScoped<IPermissionRepository, PermissionService>();

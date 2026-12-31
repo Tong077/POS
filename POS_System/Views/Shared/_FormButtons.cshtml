@@ -1,6 +1,6 @@
 @* Usage: <partial name="_FormButtons" model='("Save", false)' />   true = red button for delete *@
 @model (string Text, bool Danger)
 <div class="form-actions">
-    <a asp-action="Index" class="btn btn-light">Cancel</a>
+    <a asp-action="Index" class="btn btn-light" data-cancel>Cancel</a>
     <button type="submit" class="btn @(Model.Danger ? "btn-danger" : "btn-primary")">@Model.Text</button>
 </div>

@@ -25,7 +25,7 @@
                     <div class="item-top">
                         <partial name="_Avatar" model='(user.ImagePath, user.Name, "medium")' />
                         <div>
-                            <h5>@user.Name</h5>
+                            <h5 translate="no">@user.Name</h5>
                             @if (user.IsAdmin) { <span class="tag good">Admin: everything</span> }
                             else if (user.PermissionNames.Count == 0) { <span class="tag warn">Nothing yet</span> }
                         </div>

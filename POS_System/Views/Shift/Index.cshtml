@@ -13,6 +13,7 @@
         <h4 class="page-title">@(open == null ? "Open your shift" : "Close your shift")</h4>
         <p class="page-help">@(open == null ? "Count the cash in the drawer before you start to sell." : $"Open since {open.OpenedAt:dd MMM, HH:mm}. Count the cash in the drawer when you finish.")</p>
     </div>
+    @if (open != null) { <div class="table-buttons"><a asp-controller="Expense" asp-action="Create" class="btn btn-light"><i class="fa-solid fa-money-bill-transfer mr-2"></i>I took cash out</a></div> }
 </div>
 @if (open == null)
 {
@@ -75,7 +76,7 @@ else
                 <article class="row-card">
                     <span class="row-icon @(correct ? "ok" : "problem")"><i class="fa-solid @(correct ? "fa-check" : "fa-exclamation")"></i></span>
                     <div class="row-main">
-                        <strong>@s.CashierName</strong>
+                        <strong translate="no">@s.CashierName</strong>
                         <small>@s.OpenedAt.ToString("dd MMM HH:mm") to @s.ClosedAt?.ToString("dd MMM HH:mm")@(string.IsNullOrEmpty(s.Note) ? "" : " · " + s.Note)</small>
                     </div>
                     <div class="row-side"><strong>@MoneyHelper.Format(s.CountedUSD, "USD")</strong><span class="tag @(s.CountedUSD == s.ExpectedUSD ? "good" : "bad")">@Diff(s.CountedUSD, s.ExpectedUSD, "USD")</span></div>

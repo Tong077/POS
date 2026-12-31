@@ -26,7 +26,7 @@ namespace POS_System.Service
         private async Task<List<(DateTime Date, decimal Usd)>> GetSalesAsync(DateTime from)
         {
             var rows = await Completed.Where(s => s.SaleDate >= from)
-                .Select(s => new { s.SaleDate, Net = (s.TotalAmount ?? 0) - s.TaxAmount, s.Currency, s.ExchangeRate })
+                .Select(s => new { s.SaleDate, Net = (s.TotalAmount ?? 0) - s.TaxAmount - s.RefundedAmount + s.RefundedTax, s.Currency, s.ExchangeRate })
                 .ToListAsync();
             return rows.Select(s => (s.SaleDate, s.Currency == "KHR" ? (s.ExchangeRate > 0 ? s.Net / s.ExchangeRate : 0) : s.Net)).ToList();
         }
@@ -85,6 +85,11 @@ namespace POS_System.Service
                 .FirstOrDefaultAsync();
             if (away != null)
                 tips.Add(new SmartTip { Icon = "icon-people", Text = $"{away.CustomerName} bought {away.Count} times but has not come for {(int)(now - away.Last).TotalDays} days. Send a friendly message.", LinkText = "Open customers", Url = "~/Customer/Index" });
+
+            // Customers who have not paid for more than a week
+            var late = await Completed.Where(s => s.Debt > 0 && s.SaleDate < now.AddDays(-7)).Select(s => s.CustomerID).Distinct().CountAsync();
+            if (late > 0)
+                tips.Add(new SmartTip { Level = "warn", Icon = "icon-wallet", Text = $"{late} customer(s) have not paid for more than 7 days.", LinkText = "See who", Url = "~/Customer/Index?show=debt" });
 
             // 7. Busy hour
             if (sales.Count >= 20)

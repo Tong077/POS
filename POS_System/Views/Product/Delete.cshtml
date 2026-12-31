@@ -4,7 +4,7 @@
 <div class="card">
     <div class="card-body">
         <h4 class="card-title">Delete @Model.ProductName?</h4>
-        <p>This also deletes its stock and stock history. This cannot be undone.</p>
+        <p>This also deletes its stock, stock history and pictures (not a picture that another product uses). This cannot be undone.</p>
         @if (!string.IsNullOrEmpty(Model.Image)) { <img src="@Image.GetUrl(Model.Image, "products")" alt="@Model.ProductName" width="120" class="img-thumbnail mb-3" /> }
         <form asp-action="Destroy" asp-controller="Product" method="post">
             <input type="hidden" asp-for="ProductId" />

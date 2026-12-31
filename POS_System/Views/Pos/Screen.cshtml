@@ -1,0 +1,31 @@
+@inject POS_System.Service.IImageRepository Image
+@{
+    Layout = null;
+    var shop = (POS_System.Models.PosSettings)ViewBag.Settings;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Customer screen</title>
+    <partial name="_csslink" />
+</head>
+<body class="customer-screen" data-user="@Me.Id">
+    <header>
+        <div class="brand" translate="no">@if (shop.Logo != null) { <img src="@Image.GetUrl(shop.Logo, "shop")" alt="" /> }<strong translate="no">@shop.ShopName</strong></div>
+        <button type="button" class="btn btn-soft" id="bigScreen">Full screen</button>
+    </header>
+    <main id="hello" class="screen-hello"><h1>Welcome!</h1><p>Your items will show here.</p></main>
+    <main id="order" class="screen-order" hidden>
+        <ul id="lines" translate="no"></ul>
+        <section>
+            <div id="less"></div>
+            <span>Total</span><strong id="total" translate="no"></strong><b id="other" translate="no"></b>
+            <div id="qr" hidden><p>Scan to pay</p><div id="qrCode"></div></div>
+        </section>
+    </main>
+    <main id="thanks" class="screen-hello" hidden><h1>Thank you!</h1><p id="thanksText"></p><strong id="thanksMoney" translate="no"></strong></main>
+    <script src="~/js/pos-screen.js" asp-append-version="true"></script>
+</body>
+</html>

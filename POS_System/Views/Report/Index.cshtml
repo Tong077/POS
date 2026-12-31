@@ -1,0 +1,116 @@
+@model POS_System.Models.DTO.SalesReport
+@{
+    ViewData["Title"] = "Sales report";
+    var today = DateTime.Today;
+    var month = new DateTime(today.Year, today.Month, 1);
+    var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+    var ranges = new[] { ("Today", today, today), ("Yesterday", today.AddDays(-1), today.AddDays(-1)), ("This week", monday, today), ("This month", month, today), ("Last month", month.AddMonths(-1), month.AddDays(-1)) };
+    string Usd(decimal amount) => MoneyHelper.Format(amount, "USD");
+    string Day(DateTime d) => d.ToString("yyyy-MM-dd");
+    var days = (Model.To - Model.From).Days + 1;
+    var more = Model.SalesBefore > 0 ? (Model.Sales - Model.SalesBefore) / Model.SalesBefore * 100 : (decimal?)null;
+    var before = days == 1 ? "the day before" : $"the {days} days before";
+    var one = ranges.FirstOrDefault(r => r.Item2 == Model.From && r.Item3 == Model.To).Item1;
+}
+<div class="table-head">
+    <div>
+        <h4 class="page-title">Sales report</h4>
+        <p class="page-help">@(days == 1 ? Model.From.ToString("dddd, dd MMM yyyy") : $"{Model.From:dd MMM yyyy} to {Model.To:dd MMM yyyy}"). All money in dollars, without tax and refunds.</p>
+    </div>
+    <div class="report-actions">
+        <a href="@Url.Action("Excel", new { from = Day(Model.From), to = Day(Model.To) })" class="btn btn-light" download><i class="fa-regular fa-file-excel mr-2"></i>Excel</a>
+        @if (ViewBag.TelegramOn)
+        {
+            <form asp-action="Send" method="post">
+                <input type="hidden" name="from" value="@Day(Model.From)" /><input type="hidden" name="to" value="@Day(Model.To)" />
+                <button type="submit" class="btn btn-light"><i class="fa-regular fa-paper-plane mr-2"></i>Send to Telegram</button>
+            </form>
+        }
+    </div>
+</div>
+<div class="filters">
+    <nav class="category-chips" aria-label="Days">
+        @foreach (var (text, from, to) in ranges)
+        {
+            <a href="@Url.Action("Index", new { from = Day(from), to = Day(to) })" class="chip @(text == one ? "active" : "")">@text</a>
+        }
+    </nav>
+    <form method="get" action="@Url.Action("Index")" class="log-filter">
+        <input type="date" name="from" value="@Day(Model.From)" max="@Day(today)" class="form-control" aria-label="From" onchange="this.form.requestSubmit()" />
+        <input type="date" name="to" value="@Day(Model.To)" max="@Day(today)" class="form-control" aria-label="To" onchange="this.form.requestSubmit()" />
+    </form>
+</div>
+<div class="facts">
+    <div><span>Sales</span><strong>@Usd(Model.Sales)</strong><small>@(more == null ? "Nothing to compare" : more >= 0 ? $"{more:0}% more than {before}" : $"{-more:0}% less than {before}")</small></div>
+    <div><span>Profit</span><strong>@Usd(Model.Profit)</strong><small>@(Model.Sales > 0 ? $"{Model.Profit / Model.Sales * 100:0}% of the sales" : "")</small></div>
+    <div><span>Number of sales</span><strong>@Model.SaleCount.ToString("N0")</strong><small>@Usd(Model.Average) on average</small></div>
+    <div><span>Refunds</span><strong>@Usd(Model.Refunds)</strong><small>@Model.RefundCount refund(s)</small></div>
+    <a asp-controller="Expense" asp-action="Index" asp-route-show="all"><span>Expenses</span><strong>@Usd(Model.Expenses)</strong><small>Rent, staff and others</small></a>
+    <div><span>Profit after expenses</span><strong>@Usd(Model.Left)</strong><small>What is really left</small></div>
+    <a asp-controller="Customer" asp-action="Index" asp-route-show="debt"><span>Customers owe you now</span><strong>@Usd(Model.DebtNow)</strong><small>@Model.DebtCustomers customer(s)</small></a>
+    <div><span>Old debts paid</span><strong>@Usd(Model.DebtPaid)</strong><small>In these days</small></div>
+</div>
+@if (Model.ExpenseTypes.Count > 0)
+{
+    <div class="card"><div class="card-body">
+        <h4 class="card-title">Expenses</h4>
+        <table class="table"><thead><tr><th>Paid for</th><th class="num">Times</th><th class="num">Money</th></tr></thead><tbody>
+            @foreach (var line in Model.ExpenseTypes) { <tr><td>@line.Name</td><td class="num">@line.Count.ToString("N0")</td><td class="num">@Usd(line.Sales)</td></tr> }
+        </tbody></table>
+    </div></div>
+}
+@if (Model.SaleCount == 0)
+{
+    <div class="card"><partial name="_EmptyTable" model='("fa-chart-column", "No sales in these days.")' /></div>
+}
+else
+{
+    <div class="card"><div class="card-body">
+        <h4 class="card-title">@(days == 1 ? "Sales by hour" : days <= 62 ? "Sales by day" : "Sales by month")</h4>
+        <div class="chart-box"><canvas id="timeChart" role="img" aria-label="Sales in dollars over time" data-items="@System.Text.Json.JsonSerializer.Serialize(Model.Times)"></canvas></div>
+    </div></div>
+    <div class="row">
+        @foreach (var (title, first, lines) in new[] { ("How customers paid", "Payment", Model.Payments), ("Cashiers", "Cashier", Model.Cashiers) })
+        {
+            <div class="col-lg-6"><div class="card"><div class="card-body">
+                <h4 class="card-title">@title</h4>
+                <table class="table"><thead><tr><th>@first</th><th class="num">Sales</th><th class="num">Money</th></tr></thead><tbody>
+                    @foreach (var line in lines) { <tr><td>@line.Name</td><td class="num">@line.Count.ToString("N0")</td><td class="num">@Usd(line.Sales)</td></tr> }
+                </tbody></table>
+            </div></div></div>
+        }
+    </div>
+    <div class="card"><div class="card-body">
+        <h4 class="card-title">Best sellers</h4>
+        <div class="table-responsive">
+            <table class="table"><thead><tr><th>Product</th><th class="num">Sold</th><th class="num">Money</th><th class="num">Profit</th></tr></thead><tbody>
+                @foreach (var p in Model.Products.Take(15)) { <tr><td translate="no">@p.Name</td><td class="num">@p.Count.ToString("#,0.##")</td><td class="num">@Usd(p.Sales)</td><td class="num">@Usd(p.Profit)</td></tr> }
+            </tbody></table>
+        </div>
+        @if (Model.Products.Count > 15) { <p class="page-help mt-3">@(Model.Products.Count - 15) more products are in the Excel file.</p> }
+    </div></div>
+}
+@section Scripts {
+    @if (Model.SaleCount > 0)
+    {
+        <script src="~/quixlab-bootstrap-main/theme/plugins/chart.js/Chart.bundle.min.js"></script>
+        <script>
+            onPageReady(function () {
+                const canvas = document.getElementById('timeChart'), items = JSON.parse(canvas.dataset.items);
+                const usd = n => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                new Chart(canvas, {
+                    type: 'bar',
+                    data: { labels: items.map(i => i.Name), datasets: [{ data: items.map(i => i.Sales), backgroundColor: '#0b6b4f', hoverBackgroundColor: '#084d39', maxBarThickness: 32 }] },
+                    options: {
+                        maintainAspectRatio: false, legend: { display: false }, hover: { mode: 'index', intersect: false },
+                        tooltips: { mode: 'index', intersect: false, displayColors: false, callbacks: { label: t => { const i = items[t.index]; return [usd(i.Sales), i.Count + ' sale(s)', 'Profit ' + usd(i.Profit)]; } } },
+                        scales: {
+                            xAxes: [{ gridLines: { display: false }, ticks: { fontColor: '#4d5f57', maxRotation: 0, autoSkipPadding: 12 } }],
+                            yAxes: [{ gridLines: { color: '#e6eee9', drawBorder: false }, ticks: { fontColor: '#4d5f57', beginAtZero: true, maxTicksLimit: 5, callback: v => '$' + v.toLocaleString('en-US') } }]
+                        }
+                    }
+                });
+            });
+        </script>
+    }
+}

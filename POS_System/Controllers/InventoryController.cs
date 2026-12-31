@@ -85,6 +85,13 @@ namespace POS_System.Controllers
             var (success, error) = await _inventory.IncreaseStock(items);
             if (success)
             {
+                var added = new List<string>();
+                foreach (var item in items)
+                {
+                    var product = await this.BeforeAsync<Product>(p => p.ProductId == item.ProductId);
+                    added.Add($"{product?.ProductName} +{item.Quantity:0.##} (cost {MoneyHelper.Format(item.CostPrice, item.Currency)})");
+                }
+                this.Log($"Stock added: {string.Join(", ", added)}.");
                 this.ToastSuccess("Stock was added.");
                 return RedirectToAction("Index");
             }
@@ -114,10 +121,15 @@ namespace POS_System.Controllers
                 return RedirectToAction("Edit", new { id = inventory.ProductId });
             }
 
+            var old = await this.BeforeAsync<Inventory>(i => i.ProductId == inventory.ProductId);
             var (success, error) = await _inventory.UpdateInventoryAsync(inventory.ProductId.Value, inventory.StockQuantity,
                 inventory.CostPrice ?? 0, inventory.Currency ?? "", inventory.RowVersion, note);
             if (success)
             {
+                var product = await this.BeforeAsync<Product>(p => p.ProductId == inventory.ProductId);
+                this.Log($"Stock of {product?.ProductName} corrected." + ActivityHelper.Changes(("Quantity", old?.StockQuantity, inventory.StockQuantity),
+                    ("Cost", MoneyHelper.Format(old?.CostPrice, old?.Currency), MoneyHelper.Format(inventory.CostPrice, inventory.Currency)))
+                    + (string.IsNullOrWhiteSpace(note) ? "" : $" Note: {note.Trim()}"), important: old?.StockQuantity > inventory.StockQuantity);
                 this.ToastSuccess("Stock was updated.");
                 return RedirectToAction("Index");
             }

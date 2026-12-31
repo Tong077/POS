@@ -17,9 +17,10 @@
                         <div class="form-row inventory-row row-box">
                             <div class="form-group col-md-3">
                                 <label asp-for="@Model[i].ProductId">Product <span class="required-star" style="color:red">*</span></label>
-                                <select asp-for="@Model[i].ProductId" asp-items="@ViewBag.Products" class="form-control" required>
+                                <div class="with-add"><select asp-for="@Model[i].ProductId" asp-items="@ViewBag.Products" class="form-control" required>
                                     <option value="">Please select a product</option>
                                 </select>
+                                    <button type="button" class="btn btn-soft" data-quick-add="product" data-url="@Url.Action("QuickAdd", "Product")" aria-label="New product" title="New product"><i class="fa-solid fa-plus"></i></button></div>
                                 <span asp-validation-for="@Model[i].ProductId" class="text-danger"></span>
                             </div>
                             <div class="form-group col-md-3">

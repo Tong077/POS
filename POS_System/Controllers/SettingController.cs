@@ -52,7 +52,13 @@ namespace POS_System.Controllers
             }
             else if (removeLogo) settings.Logo = null;
 
+            // The token is secret: the log only says that it changed
+            var changes = ActivityHelper.Changes(typeof(PosSettings).GetProperties()
+                .Where(p => p.CanWrite && p.Name is not (nameof(PosSettings.TelegramToken) or nameof(PosSettings.Logo)))
+                .Select(p => (System.Text.RegularExpressions.Regex.Replace(p.Name, "(?<=[a-z])[A-Z]", m => " " + m.Value.ToLower()), p.GetValue(old), p.GetValue(settings))).ToArray())
+                + (settings.TelegramToken != old.TelegramToken ? " Telegram token changed." : "") + (settings.Logo != old.Logo ? " Logo changed." : "");
             await _setting.SaveAsync(settings);
+            this.Log("Shop settings saved." + (changes == "" ? " Nothing was different." : changes));
             if (settings.Logo != old.Logo) await _image.DeleteAsync(old.Logo, ImageFolder.Shop);
             this.ToastSuccess("Settings were saved.");
             return RedirectToAction("Index");
@@ -65,6 +71,7 @@ namespace POS_System.Controllers
             var error = settings.TelegramOn
                 ? await _telegram.SendNowAsync(settings, $"✅ {settings.ShopName}: Telegram alerts are working.")
                 : "Please save the token and chat ID first.";
+            if (error == null) this.Log("Telegram test message sent.");
             if (error == null) this.ToastSuccess("Sent! Please check Telegram.");
             else this.ToastError(error);
             return RedirectToAction("Index");

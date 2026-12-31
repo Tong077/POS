@@ -1,10 +1,14 @@
 @model POS_System.Models.Product
 @inject POS_System.Service.IImageRepository Image
+@{ var canAdd = await Me.CanAsync("Create"); }
 @* Used by Create and Edit. Every data-step is one step of the form (setupSteps in wwwroot/js/pos-ui.js) *@
 <div class="form-row" data-step="Scan and name">
     <div class="form-group col-12">
         <label asp-for="Barcode">Barcode</label>
+        <div class="with-add">
         <input type="text" class="form-control" asp-for="Barcode" maxlength="64" placeholder="Click here and scan" autocomplete="off" onkeydown="if (event.key === 'Enter') { event.preventDefault(); document.getElementById('ProductName').focus(); }" />
+        <button type="button" class="btn btn-soft" data-scan="#Barcode" aria-label="Scan with the camera"><i class="fa-solid fa-camera"></i></button>
+        </div>
         <span asp-validation-for="Barcode" class="text-danger"></span>
         <small class="form-text">Scan the pack. Leave it empty if there is no barcode.</small>
     </div>
@@ -15,11 +19,13 @@
     </div>
     <div class="form-group col-md-6">
         <label asp-for="CategoryId">Category</label>
-        <select asp-for="CategoryId" asp-items="@ViewBag.Category" class="form-control"><option value="">No category</option></select>
+        <div class="with-add"><select asp-for="CategoryId" asp-items="@ViewBag.Category" class="form-control"><option value="">No category</option></select>
+            @if (canAdd) { <button type="button" class="btn btn-soft" data-quick-add="category" data-url="@Url.Action("QuickAdd", "Category")" aria-label="New category" title="New category"><i class="fa-solid fa-plus"></i></button> }</div>
     </div>
     <div class="form-group col-md-6">
         <label asp-for="SupplierId">Supplier</label>
-        <select asp-for="SupplierId" asp-items="@ViewBag.Supplier" class="form-control"><option value="">No supplier</option></select>
+        <div class="with-add"><select asp-for="SupplierId" asp-items="@ViewBag.Supplier" class="form-control"><option value="">No supplier</option></select>
+            @if (canAdd) { <button type="button" class="btn btn-soft" data-quick-add="supplier" data-url="@Url.Action("QuickAdd", "Supllier")" aria-label="New supplier" title="New supplier"><i class="fa-solid fa-plus"></i></button> }</div>
     </div>
 </div>
 <div class="form-row" data-step="Price">
@@ -51,19 +57,16 @@
             <small>This is how it looks on the Sell screen</small>
         </div>
     </div>
-    <div class="form-group col-12">
-        <label for="file">Picture (JPG, PNG, GIF, WEBP, max 5MB)</label>
-        <div class="custom-file">
-            <input type="file" class="custom-file-input" id="file" name="file" accept="image/*" data-preview="productPreview">
-            <label class="custom-file-label" for="file">Choose file</label>
+    <div class="form-group col-12" data-pictures data-max="@POS_System.Models.ProductImage.MaxPictures" data-items="@System.Text.Json.JsonSerializer.Serialize((object)ViewBag.Pictures)" data-preview="productPreview">
+        <label for="files">Pictures (one or many, up to @POS_System.Models.ProductImage.MaxPictures)</label>
+        <div class="upload-list"></div>
+        <div class="custom-file drop-zone small-zone">
+            <input type="file" class="custom-file-input" id="files" name="files" accept="image/*" multiple />
+            <label for="files">Add pictures, or drop them here</label>
         </div>
         <span asp-validation-for="Image" class="text-danger"></span>
-        <input type="hidden" name="libraryImage" id="libraryImage" />
-        <button type="button" class="btn btn-sm btn-light mt-2" data-library="@Url.Action("GetProductImages", "Image")" data-target-input="libraryImage" data-preview="productPreview"><i class="icon-picture mr-2"></i>Choose from pictures</button>
-        @if (!string.IsNullOrEmpty(Model.Image))
-        {
-            <div class="custom-control custom-checkbox mt-2"><input type="checkbox" class="custom-control-input" id="removeImage" name="removeImage" value="true" /><label class="custom-control-label" for="removeImage">Remove this picture</label></div>
-        }
+        <button type="button" class="btn btn-sm btn-light" data-library="@Url.Action("GetProductImages", "Image")"><i class="icon-picture mr-2"></i>Choose from pictures</button>
+        <small class="form-text">The first picture is the main one. JPG, PNG, GIF or WEBP, max 5MB each.</small>
     </div>
     <div class="form-group col-12">
         <label asp-for="Description">Description</label>
