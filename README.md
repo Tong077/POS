@@ -77,7 +77,9 @@ Open <http://localhost:5032> (or <https://localhost:7168> with the `https` profi
 
 ### 4. Log in
 
-The sample database has this admin user:
+**Empty database** — there is no seed user. Open <http://localhost:5032/Account/Register> and create an account. The first person to register becomes Admin. After that, only an Admin can add users.
+
+**Sample database** (`pos.bak`) — it has this admin user:
 
 | Email | Password |
 | --- | --- |
